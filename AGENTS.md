@@ -1,32 +1,27 @@
-# Simon's PHP/Prototyping Library AI Agent Technical Reference
+# SPL (Simon's PHP/Prototyping Library): AI agent reference
 
-> **For AI Agents Only**: This file contains technical implementation details for AI assistants.
-> **Humans should refer to README.md** for complete deployment instructions and tutorials.
+> **For AI agents.** Humans should read README.md.
 
-SPL (Simon's PHP/Prototyping Library) is a lightweight utility library for PHP 8+ applications designed for rapid prototyping. It provides a collection of helper classes for common tasks like database operations, logging, HTTP requests, web routing, and string manipulation. The library emphasizes simplicity and ease of use over comprehensive feature coverage, making it ideal for quick prototypes and small applications.
+SPL is a small PHP 8.4 library for prototypes: env/config, error handling, logging, PDO,
+an HTTP client, a regex router, CLI helpers and string utilities. Simplicity over coverage.
 
 ## Rules
 
-1. Always initialize the framework with `SPL::init()` before using any functionality.
-2. Respect the environment variables used for configuration, especially `APP_DEBUG` and `APP_ENV`.
-3. Use the provided debugging functions (`d()` and `dd()`) instead of `var_dump()` or `print_r()`.
-4. Database connections should be configured via the `DB_DSN` environment variable.
-5. Log messages should use the appropriate log level methods (`Log::debug()`, `Log::info()`, etc.).
-6. For web applications, always handle exceptions properly to prevent exposing sensitive information.
-7. Use the `env()` function to access environment variables with proper type conversion.
-8. Avoid direct instantiation of utility classes that use static methods.
-9. When extending the library, follow the established patterns for consistency.
-10. For web applications, use the provided Request and Response classes for proper HTTP handling.
+1. Call `SPL::init()` (or `SPL::run()`, which calls it) before using SPL's config, templates or paths.
+2. In production set `APP_ENV=production` or `APP_DEBUG=false`. Debug is **on** when neither
+   is set: error pages show traces and every warning, notice or deprecation throws.
+3. Use `d()`/`dd()` (not `var_dump()`/`print_r()`), the `Log::<level>()` methods, and `env()` for env vars.
+4. Set `DB_DSN` with reserved characters percent-encoded; never log, echo or dump it.
+5. Web handlers throw `WebException` for 4xx; let other exceptions propagate (logged, 500 page).
+6. Don't instantiate the static classes (`SPL`, `CLI`, `DB`, `Env`, `Http`, `Log`, `Str`, `Timer`).
+7. Route keys need a method prefix: `'GET:/users'`, never `'/users'`.
+8. CLI handlers declare `: int` or `: ?int` and `return 1;` on failure; don't `exit()`.
+9. Escape output (Twig autoescapes; else `htmlspecialchars()`). Bind SQL values as parameters.
+10. Follow the existing patterns when extending the library.
 
-## Installation and Requirements
+## Requirements and installation
 
-### Requirements
-- PHP 8.0 or higher
-- PDO extension for database functionality
-- cURL extension for HTTP requests
-- mbstring extension for string manipulation
-
-### Installation
+PHP ^8.4 with ext-pdo (plus your driver), ext-mbstring and ext-curl; installs twig/twig ^3.
 
 ```bash
 composer require simon-downes/spl
@@ -34,1188 +29,412 @@ composer require simon-downes/spl
 
 ## Configuration
 
-The library uses environment variables for configuration. These can be loaded from a `.env` file using `SPL::init()`.
+| Variable | Meaning | Default |
+|----------|---------|---------|
+| `APP_ENV` | Starting with `prod` (any case) turns debug off if `APP_DEBUG` is unset/empty | `dev` |
+| `APP_DEBUG` | `true`/`false` sets debug; any other non-empty value turns it off | unset |
+| `APP_LOG_FILE` | Log file, relative to `SPL_ROOT`; empty or `php` means `error_log()` | `error_log()` |
+| `APP_LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` | `INFO` |
+| `DB_DSN` | Connection URL for `DB` | none |
+| `NO_COLOR` | Non-empty disables CLI colours (read with `getenv()`, not from `.env`) | unset |
 
-### Core Environment Variables
+Constants: `SPL_CLI` (true for the `cli`/`phpdbg` SAPIs, false under `php -S`/FPM/CGI),
+`SPL_REQUEST_ID` (8 hex chars) and `SPL_START_TIME` come from the autoloader; `init()`
+defines `SPL_ROOT` (real path of its directory, or the cwd) and `SPL_DEBUG`.
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `APP_DEBUG` | Enable debug mode | `false` in production, `true` otherwise |
-| `APP_ENV` | Application environment | `dev` |
-| `APP_LOG_FILE` | Path to log file | `php` (uses error_log) |
-| `APP_LOG_LEVEL` | Minimum log level to record | `INFO` |
-| `DB_DSN` | Database connection string | - |
+App files: `.env`, `config/config.php` (returns an array), `config/routes.php`,
+`config/commands.php`, `templates/`. `SPL::render()` reads only the config keys
+`twig.template_path` (default `SPL_ROOT . '/templates'`) and `twig.cache` (directory or `false`).
 
-### Constants
-
-The following constants are defined automatically:
-
-| Constant | Description |
-|----------|-------------|
-| `SPL_CLI` | `true` if running in CLI environment, `false` otherwise |
-| `SPL_REQUEST_ID` | Random 8-character hex string for request identification |
-| `SPL_START_TIME` | Time the request started |
-| `SPL_ROOT` | Root directory of the application (set by `SPL::init()`) |
-| `SPL_DEBUG` | Debug mode flag (set by `SPL::init()`) |
+`.env`: `KEY=value` lines (optional `export `); `#` lines are comments; variables already
+set win. `'single'` quotes are literal; other values expand `${VAR}` (undefined throws);
+no escapes. Unquoted, ` #` starts a comment (`C=#fff` is kept). Values go into `$_ENV`, not `putenv()`.
 
 ## Architecture
 
-SPL follows a simple architecture with these key concepts:
+- Static utility classes; `DB` is a facade over a lazily created `Connection`.
+- `SPL::run($root)`: `init()`, then `CLI::handle($argv)` in the CLI or
+  `App::handle(Request::fromGlobals())`; any `Throwable` goes to `SPL::error()`.
+- `init()` registers an exception handler (`SPL::error()`, exit 1), a shutdown handler for
+  fatal errors (exit 255) and, in debug mode only, an error handler that throws
+  `ErrorException` for warnings, notices and deprecations not suppressed with `@`.
+- `SPL::error()` logs the trace at `ERROR`, then shows a 500 error page (details only in
+  debug) or, in the CLI, writes the trace to STDERR.
 
-1. **Static Utility Classes**: Most functionality is provided through static methods on utility classes (e.g., `Log`, `Str`, `Random`).
-
-2. **Facade Pattern**: The `DB` class acts as a facade to the underlying database connection.
-
-3. **Environment-Based Configuration**: Configuration is primarily handled through environment variables.
-
-4. **Simple Web MVC**: For web applications, the library provides basic routing, request handling, and response generation.
-
-5. **Minimal Dependencies**: The library aims to have minimal external dependencies.
-
-6. **Lazy Loading**: Resources like database connections are created only when needed.
-
-7. **Error Handling**: Comprehensive error handling with detailed debug information when enabled.
-
-## File Structure
+## File structure
 
 ```
-/src
-├── bootstrap.php         # Core bootstrap file that defines constants and helper functions
-├── CLI.php               # Command Line Interface utilities
-├── DB.php                # Database facade
-├── error.php             # Error page template
-├── Http.php              # HTTP client for making requests
-├── Log.php               # Logging functionality
-├── Random.php            # Random data generation utilities
-├── SPL.php               # Core framework functionality
-├── Str.php               # String manipulation utilities
-├── database/
-│   └── Connection.php    # PDO wrapper with enhanced functionality
-├── util/
-│   ├── Config.php        # Configuration container with dot notation
-│   ├── Debug.php         # Debug utilities
-│   ├── Env.php           # Environment variable handling
-│   └── Timer.php         # Timing utilities
-└── web/
-    ├── App.php           # Web application router
-    ├── Request.php       # HTTP request representation
-    ├── Response.php      # HTTP response representation
-    └── WebException.php  # HTTP error exceptions
+src/
+├── bootstrap.php   constants, d(), dd(), env()
+├── CLI.php  DB.php  Http.php  HttpResponse.php  Log.php  Random.php  SPL.php  Str.php
+├── error.php       error page
+├── database/Connection.php
+├── util/Config.php  Debug.php  Env.php  Timer.php
+└── web/App.php  Request.php  Response.php  WebException.php
 ```
 
 ## API
 
-### SPL
+Signatures as in src/ with short class names. `(static)` after a class means every method is
+static; `a|b(...)` means each name has that signature.
 
-The core framework class that provides initialization, configuration, error handling, and template rendering.
+### SPL and helpers
 
-```php
-// Class methods
-public static function init(string $directory = '', bool $load_env = true): void
-public static function config(string $key, mixed $default = null): mixed
-public static function dump(mixed $var): void
-public static function render(string $template, array $context = []): string
-public static function run(string $directory): void
-public static function error(Throwable $error, int $exit = 1): void
-public static function makeTimestamp(int|string|DateTimeInterface $time): int
+```
+spl\SPL (static)
+init(string $directory = '', bool $load_env = true): void
+config(string $key, mixed $default = null): mixed
+dump(mixed $var): void
+render(string $template, array $context = []): string
+run(string $directory): void
+error(Throwable $error, int $exit = 1): void
+makeTimestamp(DateTimeInterface|string|int $time): int
 ```
 
-Example usage:
-```php
-// Initialize the framework
-SPL::init(getcwd(), true);
-
-// Get configuration value
-$dbHost = SPL::config('database.host', 'localhost');
-
-// Render a template
-$html = SPL::render('home.twig', ['title' => 'Welcome']);
-
-// Handle an error
-try {
-    // Some code that might throw an exception
-} catch (Exception $e) {
-    SPL::error($e);
-}
 ```
+functions
+d|dd(mixed ...$vars): void
+env(string $var, mixed $default = null): mixed
+```
+
+- `config()` takes dot keys (`'twig.cache'`). `error()` exits with `$exit` unless it's 0.
+- `d()`/`dd()` print only when `SPL_DEBUG` is true, e.g. `int(1)`, `string(3) "abc"`,
+  `string(2; UTF-8) "é"`. `dd()` then exits 2 (sending `text/plain` on the web).
 
 ### CLI
 
-Command Line Interface utilities for parsing arguments, formatted output, user input, and command handling.
-
-```php
-// Class methods
-public static function parseArgs(array $argv): array
-public static function hasOption(string $name): bool
-public static function getOption(string $name, mixed $default = null): mixed
-public static function getArgs(): array
-public static function print(string $text): void
-public static function println(string $text): void
-public static function prompt(string $prompt, string $default = ''): string
-public static function confirm(string $prompt, bool $default = true): bool
-public static function select(string $prompt, array $options, mixed $default = null): mixed
-public static function handle(array $argv): void
+```
+spl\CLI (static)
+parseArgs(array $argv): array
+hasOption(string $name): bool
+getOption(string $name, mixed $default = null): mixed
+getArgs(): array
+print|println(string $text): void
+prompt(string $prompt, string $default = ''): string
+confirm(string $prompt, bool $default = true): bool
+select(string $prompt, array $options, mixed $default = null): mixed
+handle(array $argv): never
 ```
 
-Example usage:
-```php
-// Parse command line arguments
-$options = CLI::parseArgs($argv);
-
-// Check if an option exists
-if (CLI::hasOption('verbose')) {
-    CLI::println("[green]Verbose mode enabled[reset]");
-}
-
-// Get an option value with default
-$format = CLI::getOption('format', 'json');
-
-// Get positional arguments
-$files = CLI::getArgs();
-
-// Print formatted text
-CLI::println("This is [bold][blue]blue and bold[reset] text");
-
-// Prompt for user input
-$name = CLI::prompt("Enter your name");
-
-// Prompt with default value
-$path = CLI::prompt("Enter path", "/var/www");
-
-// Ask for confirmation
-if (CLI::confirm("Are you sure?", true)) {
-    // User confirmed
-}
-
-// Selection from options
-$choice = CLI::select("Choose a color", [
-    'r' => 'Red',
-    'g' => 'Green',
-    'b' => 'Blue',
-], 'g');
-```
+- `parseArgs()`: `-ab` sets `a` and `b`, `--x` is true, `--x=v` is `'v'`; the rest are `getArgs()`.
+- Tokens (`[red]`, `[bright_green]`, `[bg_blue]`, `[bold]`, `[reset]`...) become ANSI codes
+  on a terminal and are stripped otherwise.
+- `prompt()`, `confirm()` and `select()` return the default on empty input or EOF
+  (`select()` with no default throws at EOF); `select()` returns the key as a string.
+- `handle()` runs `handler($options, $args)` for the first argument (default `help`) from
+  `config/commands.php` and exits. Entries are `'name' => ['description' => string,
+  'handler' => callable]`; invalid entries or numeric names throw before anything runs.
+  Only an `int`/`?int` return type sets the exit code (null is 0; outside 0-255 throws);
+  other handlers exit 0. `help` is built in unless you define it. An unknown command
+  prints `Error: Unknown command '<name>'` to STDERR and exits 1; an exception exits 1.
 
 ### Log
 
-Simple logging system with support for multiple log levels.
-
-```php
-// Class methods
-public static function message(string $message, string $level = "INFO", string $file = ''): void
-public static function debug(string $message, string $file = ''): void
-public static function info(string $message, string $file = ''): void
-public static function warning(string $message, string $file = ''): void
-public static function error(string $message, string $file = ''): void
-public static function critical(string $message, string $file = ''): void
+```
+spl\Log (static)
+message(string $message, string $level = 'INFO', string $file = ''): void
+debug|info|warning|error|critical(string $message, string $file = ''): void
+setFile(?string $file): void
 ```
 
-Example usage:
-```php
-// Log messages at different levels
-Log::debug("Debugging information");
-Log::info("User logged in: {$username}");
-Log::warning("Rate limit approaching for IP: {$ip}");
-Log::error("Failed to connect to database: {$error}");
-Log::critical("Application in inconsistent state, shutting down");
+- Writes `2025-01-31 12:00:00 1a2b3c4d [INFO] message` lines at or above `APP_LOG_LEVEL`
+  to `$file`, else `setFile()` (set by `init()`), else `APP_LOG_FILE`; `''`/`php` is `error_log()`.
 
-// Log to a specific file
-Log::info("Processing batch job", "/var/log/batch.log");
+### DB and database\Connection
+
+`DB` creates `new Connection(env('DB_DSN'))` on first use and forwards every method below but the constructor.
+
+```
+spl\database\Connection
+__construct(string $url)
+reconnect(): void
+getDSN(): stdClass
+prepare(PDOStatement|string $statement): PDOStatement
+query(PDOStatement|string $statement, array $params = []): PDOStatement
+execute(PDOStatement|string $statement, array $params = []): int
+getAll|getAllMulti|getAssoc|getAssocMulti|getRow|getCol(PDOStatement|string $statement, array $params = []): array
+getOne(PDOStatement|string $statement, array $params = []): mixed
+rawExec(string $sql): int
+begin|commit|rollback|inTransaction(): bool
+insertId(string $name = ''): string
+quote(mixed $value, int $type = PDO::PARAM_STR): string
+quoteIdentifier(string $name): string
+getLastError(): array
+getInfo(): array
 ```
 
-### DB
+- URL: `mysql|pgsql|sqlsrv://user:pass@host:port/db`, host required. Percent-encode
+  reserved characters (`p%2Fss`); `+` is literal.
+- SQLite: `sqlite:///abs/app.db` is absolute, `sqlite://localhost/rel/app.db` is relative
+  to `SPL_ROOT`, `sqlite://localhost/:memory:` is in memory. The directory must exist.
+- Errors throw `PDOException`; rows are associative arrays. `$params` is a list for `?` or
+  keyed by name for `:name`, bound by PHP type (null, bool, int, else string).
+- No row: `getRow()` returns `[]`, `getOne()` `null`. `execute()` returns affected rows.
+  `getAssoc()` keys rows by the first column, `getAssocMulti()` by the first two.
+- `getDSN()` and `getInfo()` include the password.
 
-Static facade for database operations that lazily creates a connection when needed.
+### Random and Str
 
-```php
-// Class methods (forwarded to Connection instance)
-public static function query(string|PDOStatement $statement, array $params = []): PDOStatement
-public static function execute(string|PDOStatement $statement, array $params = []): int
-public static function getAll(string|PDOStatement $statement, array $params = []): array
-public static function getAllMulti(string|PDOStatement $statement, array $params = []): array
-public static function getAssoc(string|PDOStatement $statement, array $params = []): array
-public static function getAssocMulti(string|PDOStatement $statement, array $params = []): array
-public static function getRow(string|PDOStatement $statement, array $params = []): array
-public static function getCol(string|PDOStatement $statement, array $params = []): array
-public static function getOne(string|PDOStatement $statement, array $params = []): mixed
-public static function begin(): bool
-public static function commit(): bool
-public static function rollback(): bool
-public static function inTransaction(): bool
-public static function insertId(string $name = ''): string
+```
+spl\Random (static)
+hex(int $length = 40): string
+string(int $length, string $allowed = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'): string
 ```
 
-Example usage:
-```php
-// Query with parameters
-$users = DB::getAll("SELECT * FROM users WHERE status = ?", ['active']);
+`hex()` uses `random_bytes()` (odd lengths throw). `string()` uses `mt_rand()`: **not** for tokens or passwords.
 
-// Get a single row
-$user = DB::getRow("SELECT * FROM users WHERE id = ?", [1]);
-
-// Get a single value
-$count = DB::getOne("SELECT COUNT(*) FROM users");
-
-// Transaction
-DB::begin();
-try {
-    DB::execute("INSERT INTO users (name, email) VALUES (?, ?)", ['John', 'john@example.com']);
-    DB::execute("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)", [DB::insertId(), 2]);
-    DB::commit();
-} catch (Exception $e) {
-    DB::rollback();
-    throw $e;
-}
+```
+spl\Str (static)
+parseURL(string $url, array $defaults = []): ?array
+buildURL(array $parts, bool $show_pw = false): string
+uncamelise|slugify|removeAccents|stripControlChars|normaliseLineEndings|pluralise|singularise(string $str): string
+ordinal(int $n): string
+sizeFormat(int $bytes, int $precision): string
+seconds(string $str): int
+date|datetime(DateTimeInterface|string|int $time = ''): string
 ```
 
-### database\Connection
+- `parseURL()` returns decoded `scheme`, `host`, `port`, `user`, `pass`, `path` and a
+  `query` array (or null); `buildURL()` masks the password unless `$show_pw`.
+- `uncamelise('helloWorld Foo-Bar')` is `'hello_world_foo_bar'`; `slugify('Hello World!')`
+  `'hello-world'`; `seconds('1h 30m')` `5400`; `date()`/`datetime()` give `Y-m-d`/`Y-m-d H:i:s`.
 
-Enhanced PDO wrapper with simplified query methods.
+### Http and HttpResponse
 
-```php
-// Class methods
-public function __construct(string $url)
-public function reconnect(): void
-public function getDSN(): stdClass
-public function prepare(string|PDOStatement $statement): PDOStatement
-public function query(string|PDOStatement $statement, array $params = []): PDOStatement
-public function execute(string|PDOStatement $statement, array $params = []): int
-public function getAll(string|PDOStatement $statement, array $params = []): array
-public function getAllMulti(string|PDOStatement $statement, array $params = []): array
-public function getAssoc(string|PDOStatement $statement, array $params = []): array
-public function getAssocMulti(string|PDOStatement $statement, array $params = []): array
-public function getRow(string|PDOStatement $statement, array $params = []): array
-public function getCol(string|PDOStatement $statement, array $params = []): array
-public function getOne(string|PDOStatement $statement, array $params = []): mixed
-public function rawExec(string $sql): int
-public function begin(): bool
-public function commit(): bool
-public function rollback(): bool
-public function inTransaction(): bool
-public function insertId(string $name = ''): string
-public function quote(mixed $value, int $type = PDO::PARAM_STR): string
-public function quoteIdentifier(string $name): string
-public function getLastError(): array
-public function getInfo(): array
+```
+spl\Http (static)
+get|head|delete|options(string $url, array $headers = [], array $options = []): HttpResponse
+post|put(string $url, array $headers = [], array|string $body = '', array $options = []): HttpResponse
+request(string $method, string $url, array $headers = [], array|string $body = '', array $options = []): HttpResponse
+parse_headers(array|string $headers): array
+parse_status_line(string $status_line): array
 ```
 
-Example usage:
-```php
-// Create a connection directly
-$db = new Connection('mysql://user:pass@localhost/mydb');
-
-// Execute a query
-$result = $db->query("SELECT * FROM users WHERE id = ?", [1]);
-
-// Get all rows
-$users = $db->getAll("SELECT * FROM users");
-
-// Get a key-value map
-$userEmails = $db->getAssoc("SELECT id, email FROM users");
+```
+spl\HttpResponse
+__construct(string $http_version, int $status_code, string $status_message, array $headers, string $body)
+ok(): bool
+json(): mixed
 ```
 
-### Random
-
-Utility for generating random strings.
-
-```php
-// Class methods
-public static function hex(int $length = 40): string
-public static function string(int $length, string $allowed = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'): string
-```
-
-Example usage:
-```php
-// Generate a random hex string (cryptographically secure)
-$token = Random::hex(32);
-
-// Generate a random string with custom character set
-$password = Random::string(12);
-$code = Random::string(6, '0123456789');
-```
-
-### Str
-
-String manipulation utilities.
+- `$headers` is a list of `'Name: value'` strings; an array `$body` is sent as multipart/form-data.
+- `$options`: `connect_timeout` (seconds, default 10), `timeout` (default 30; 0 = none),
+  `follow_redirects` (default false; max 5 hops), `json` (sent as a JSON body; not with `$body`).
+- 4xx/5xx don't throw; transport failures throw `RuntimeException` (code = cURL errno).
+- `HttpResponse` has readonly `http_version`, `status_code`, `status_message`, `headers`
+  (lowercase keys) and raw `body`; `ok()` is 2xx; `json()` decodes to arrays or throws.
 
 ```php
-// Class methods
-public static function parseURL(string $url, array $defaults = []): array|null
-public static function buildURL(array $parts, bool $show_pw = false): string
-public static function uncamelise(string $str): string
-public static function slugify(string $str): string
-public static function removeAccents(string $str): string
-public static function ordinal(int $n): string
-public static function sizeFormat(int $bytes, int $precision): string
-public static function xssClean(string $str, string $charset = 'UTF-8'): string
-public static function stripControlChars(string $str): string
-public static function normaliseLineEndings(string $str): string
-public static function pluralise(string $str): string
-public static function singularise(string $str): string
-public static function seconds(string $str): int
-public static function date(int|string|DateTimeInterface $time = ''): string
-public static function datetime(int|string|DateTimeInterface $time = ''): string
+use spl\Http;
+
+$response = Http::post('https://api.example.com/users', options: ['json' => ['name' => 'Ann'], 'timeout' => 5]);
+$user = $response->ok() ? $response->json() : throw new RuntimeException("HTTP {$response->status_code}");
 ```
 
-Example usage:
-```php
-// Parse a URL into components
-$parts = Str::parseURL('https://user:pass@example.com:8080/path?query=value');
+### util\Config, util\Env, util\Debug, util\Timer
 
-// Create a URL-friendly slug
-$slug = Str::slugify('Hello World! This is a test');  // "hello-world-this-is-a-test"
-
-// Convert singular to plural
-$plural = Str::pluralise('category');  // "categories"
-
-// Format a file size
-$size = Str::sizeFormat(1024 * 1024 * 5, 2);  // "5.00 MB"
-
-// Clean a string for XSS vulnerabilities
-$safe = Str::xssClean($userInput);
+```
+spl\util\Config
+static load|safeLoad(string $file): static
+__construct(array $data = [])
+has(string|int $key): bool
+all(): array
+get(string|int $key, mixed $default = null): mixed
 ```
 
-### Http
-
-Simple HTTP client for making requests.
-
-```php
-// Class methods
-public static function get(string $url, array $headers = []): object
-public static function post(string $url, array $headers = [], string|array $body = ''): object
-public static function put(string $url, array $headers = [], string|array $body = ''): object
-public static function delete(string $url, array $headers = []): object
-public static function options(string $url, array $headers = []): object
-public static function request(string $method, string $url, array $headers = [], string|array $body = ''): object
-public static function parse_headers(array|string $headers): array
-public static function parse_status_line(string $status_line): array
+```
+spl\util\Env (static)
+all(): array
+get(string $var, mixed $default = null): mixed
+load|safeLoad(string $file): void
 ```
 
-Example usage:
-```php
-// Make a GET request
-$response = Http::get('https://api.example.com/users');
-
-// Make a POST request with JSON body
-$response = Http::post(
-    'https://api.example.com/users',
-    ['Content-Type: application/json'],
-    json_encode(['name' => 'John', 'email' => 'john@example.com'])
-);
-
-// Access response properties
-$statusCode = $response->status_code;
-$body = $response->body;  // Automatically parsed if JSON
-$headers = $response->headers;
+```
+spl\util\Debug
+__construct()
+toString(mixed $var): string
 ```
 
-### util\Config
-
-Configuration container with dot notation support.
-
-```php
-// Class methods
-public static function load(string $file): static
-public static function safeLoad(string $file): static
-public function __construct(protected array $data = [])
-public function has(int|string $key): bool
-public function all(): array
-public function get(int|string $key, mixed $default = null): mixed
+```
+spl\util\Timer (static)
+requestTime(): float
+start(string $label = 'start'): void
+stop(string $label = 'stop'): void
+reset(): void
+mark(string $label): void
+isRunning(): bool
+getElapsed|getTotalElapsed(): float
+getMarks(): array
 ```
 
-Example usage:
-```php
-// Load configuration from a file
-$config = Config::load('/path/to/config.php');
-
-// Access configuration values with dot notation
-$dbHost = $config->get('database.host', 'localhost');
-$port = $config->get('database.port', 3306);
-
-// Check if a configuration key exists
-if ($config->has('feature.enabled')) {
-    // Feature is configured
-}
-```
-
-### util\Env
-
-Simple environment helper that can load env files and return environment variables.
-
-```php
-// Class methods
-public static function all(): array
-public static function get(string $var, mixed $default = null): mixed
-public static function load(string $file): void
-public static function safeLoad(string $file): void
-```
-
-Example usage:
-```php
-// Load environment variables from a file
-Env::safeLoad('/path/to/.env');
-
-// Get an environment variable with type conversion
-$debug = Env::get('APP_DEBUG', false);
-$port = Env::get('DB_PORT', 3306);
-
-// Get all environment variables
-$allVars = Env::all();
-```
-
-### util\Debug
-
-Debug utilities for variable inspection and error handling.
-
-```php
-// Class methods
-public function __construct()
-public function toString(mixed $var): string
-public function getNull(mixed $var): string
-public function getBoolean(bool $var): string
-public function getInteger(int $var): string
-public function getFloat(float $var): string
-public function getString(string $str): string
-public function getArray(array $arr): string
-public function getObject(object $obj): string
-public function getThrowable(Throwable $e): string
-public function getResource($resource): string
-```
-
-Example usage:
-```php
-// Create a debug instance
-$debug = new Debug();
-
-// Convert a variable to a detailed string representation
-$output = $debug->toString($complexObject);
-
-// Format an exception
-$formatted = $debug->getThrowable($exception);
-```
-
-### util\Timer
-
-Timer utility class for measuring elapsed time.
-
-```php
-// Class methods
-public static function requestTime(): float
-public static function start(string $label = 'start'): void
-public static function stop(string $label = 'stop'): void
-public static function reset(): void
-public static function mark(string $label): void
-public static function isRunning(): bool
-public static function getElapsed(): float
-public static function getTotalElapsed(): float
-public static function getMarks(): array
-```
-
-Example usage:
-```php
-// Start timing an operation
-Timer::start('database-query');
-
-// Perform the operation
-$results = DB::getAll("SELECT * FROM large_table");
-
-// Stop timing and get elapsed time
-Timer::stop('database-query');
-$elapsed = Timer::getTotalElapsed();
-
-// Add timing marks for performance tracking
-Timer::mark('before-processing');
-// Process data
-Timer::mark('after-processing');
-
-// Get all timing marks
-$marks = Timer::getMarks();
-```
+- `load()` throws for an unreadable file; `safeLoad()` doesn't. A config file returns an
+  array; `get()` takes dot keys and `has()` means not null.
+- `Env::get()` strips one pair of surrounding quotes, then converts `true`/`false`/`null`
+  (any case); unset returns `$default`.
+- `Debug::toString()` is the `d()` format (public `get<Type>()` methods do one type each).
 
 ### web\App
 
-Simple web application router and request handler.
-
-```php
-// Class methods
-public static function handle(Request $request): void
+```
+spl\web\App (static)
+handle(Request $request): void
 ```
 
-Example usage:
-```php
-// Handle an incoming request
-App::handle(Request::fromGlobals());
-```
+- Routes come from `config/routes.php`: keys are `METHODS:regex` (`GET`, `GET|POST` or
+  `(GET|POST)`, upper case); other keys throw, giving a 500.
+- The regex must match the whole path (no query string). The **first** matching regex wins
+  (other methods on it give 405), so use one regex string for all methods on a path. No match is a 404.
+- GET routes also answer HEAD (headers only) unless there is a HEAD handler.
+- Handlers (callables or invokable class names) get `(Request $request, ...$captures)`:
+  unnamed groups by position, or only the named groups (`(?<id>\d+)`) as named arguments.
+- Return a string (200 HTML), array or `JsonSerializable` (200 JSON), `Response`, or null
+  (204); anything else is a 500. A 4xx `WebException` becomes that status with body
+  `<h1>message</h1>`; other exceptions go to `SPL::error()`.
 
 ### web\Request
 
-HTTP request representation with convenient access methods.
-
-```php
-// Class methods
-public static function fromGlobals(): static
-public function __construct(string $method, string $host, string $path, array $query = [], mixed $body = '', array $headers = [], array $cookies = [], string $client_ip = '', array $attributes = [])
-public function getHost(): string
-public function getMethod(): string
-public function getPath(): string
-public function lookup(string $k, mixed $default = null): mixed
-public function getBody(): mixed
-public function getHeader(string $name): string
-public function getCookie(string $name): string
-public function getSourceIP(): string
-public function getAttribute(string $name, mixed $default = null): mixed
-public function setAttribute(string $name, mixed $value): void
+```
+spl\web\Request
+static fromGlobals(): static
+__construct(string $method, string $host, string $path, array $query = [], mixed $body = '', array $headers = [], array $cookies = [], string $client_ip = '', array $attributes = [])
+getHost|getMethod|getPath|getSourceIP(): string
+lookup(string $k, mixed $default = null): mixed
+getBody(): mixed
+getHeader|getCookie(string $name): string
+getAttribute(string $name, mixed $default = null): mixed
+setAttribute(string $name, mixed $value): void
 ```
 
-Example usage:
-```php
-// Create a request from global variables
-$request = Request::fromGlobals();
+- The body is `$_POST`, or the raw input if that's empty. Missing headers/cookies are `''`.
+- `getBody()` decodes an `application/json` body to arrays; an empty body stays `''`;
+  invalid JSON throws `WebException` 400. `lookup($k)` checks the query, then an array body.
+- `getSourceIP()` prefers the first `X-Forwarded-For` entry, which clients can forge.
 
-// Access request properties
-$path = $request->getPath();
-$method = $request->getMethod();
-$userAgent = $request->getHeader('user-agent');
-$id = $request->lookup('id', 0);
+### web\Response and web\WebException
 
-// Create a custom request
-$request = new Request(
-    'POST',
-    'example.com',
-    '/api/users',
-    [],
-    ['name' => 'John'],
-    ['Content-Type' => 'application/json']
-);
+```
+spl\web\Response
+static fromThrowable(Throwable $e): static
+static redirect(string $url, bool $permanent = false): static
+static json(array $data, int $status = 200): static
+static html|text(string $body, int $status = 200): static
+__construct(int $status, string $body = '', string $content_type = 'text/html')
+isRedirect|isServerError(): bool
+setStatus(int $code, string $message = ''): static
+setBody(string $body, string $content_type = 'text/html', string $charset = 'UTF-8'): static
+setHeader(string $name, ?string $value = null): static
+setCookie(string $name, ?string $value = null, int $expires = 0, string $path = '/', string $domain = '', bool $secure = false, bool $httponly = true, string $samesite = 'Lax'): static
+send(): void
 ```
 
-### web\Response
-
-HTTP response representation with fluent interface for configuration.
-
-```php
-// Class methods
-public static function fromThrowable(Throwable $e): static
-public static function redirect(string $url, bool $permanent = false): static
-public static function json(array $data, int $status = 200): static
-public static function html(string $body, int $status = 200): static
-public static function text(string $body, int $status = 200): static
-public function __construct(int $status, string $body = '', string $content_type = 'text/html')
-public function isRedirect(): bool
-public function isServerError(): bool
-public function setStatus(int $code, string $message = ''): static
-public function setBody(string $body, string $content_type = 'text/html', string $charset = 'UTF-8'): static
-public function setHeader(string $name, ?string $value = null): static
-public function setCookie(string $name, ?string $value = null, int $expires = 0, string $path = '/', string $domain = ''): static
-public function send(): void
+```
+spl\web\WebException (extends Exception)
+static badRequest|unauthorized|forbidden(string $message): static
+static notFound(string $path): static
+static methodNotAllowed(string $method, string $path): static
+__construct(string $message, int $code)
 ```
 
-Example usage:
-```php
-// Create HTML response
-$response = Response::html('<h1>Hello World</h1>');
+- Unknown status codes throw (308, 422, 429 are known). `redirect()` is 302 (301 if permanent).
+- `setCookie()`: `$expires` is seconds from now (0 = session); HttpOnly and SameSite=Lax by
+  default. Pass `secure: true` on HTTPS.
+- Magic getters: `getStatus()`, `getBody()`, `getHeaders()`, `getCookies()`, `getHeader($n)`, `getCookie($n)`.
 
-// Create JSON response
-$response = Response::json(['status' => 'success', 'data' => $data]);
+## Example app
 
-// Create redirect response
-$response = Response::redirect('/login');
-
-// Customize response
-$response = new Response(200)
-    ->setBody('Hello World', 'text/plain')
-    ->setHeader('X-Custom-Header', 'value')
-    ->setCookie('session', $sessionId, 3600);
-
-// Send response to client
-$response->send();
-```
-
-### web\WebException
-
-HTTP error exceptions with appropriate status codes.
-
-```php
-// Class methods
-public static function badRequest(string $message): static
-public static function unauthorized(string $message): static
-public static function forbidden(string $message): static
-public static function notFound(string $path): static
-public static function methodNotAllowed(string $method, string $path): static
-public function __construct(string $message, int $code)
-```
-
-Example usage:
-```php
-// Throw HTTP errors
-throw WebException::badRequest("Invalid input parameters");
-throw WebException::unauthorized("Authentication required");
-throw WebException::forbidden("Insufficient permissions");
-throw WebException::notFound("/unknown/path");
-throw WebException::methodNotAllowed("POST", "/users");
-```
-
-## Examples
-
-### Simple Web Application
-
-This example demonstrates a structured web application using SPL with multiple files:
-
-#### .env - Environment Variable Definitions
+Create `var/` first; PDO won't create it.
 
 ```bash
-
-APP_NAME="Example SPL Web Application"
+# .env
 APP_ENV=dev
-APP_DEBUG=true
-
-# if not set then uses error_log()
-APP_LOG_FILE=logs/app.log
-APP_LOG_LEVEL = info
-
-DB_DSN=sqlite://localhost/db/app.db
+APP_LOG_FILE=var/app.log
+DB_DSN=sqlite://localhost/var/app.db
 ```
 
-#### public/index.php - Main Entrypoint
+```twig
+{# templates/home.twig #}
+<p>{{ count }} users</p>
+```
 
 ```php
 <?php
-
-// Require the Composer autoloader
-require_once __DIR__ . '/../vendor/autoload.php';
-
-use spl\SPL;
-
-// Run the application using SPL's built-in runner
-// This will:
-// - Initialize the framework
-// - Load environment variables
-// - Handle web or CLI requests
-// - Catch and display any uncaught exceptions
-SPL::run(dirname(__DIR__));
-```
-
-#### config/routes.php - Route Definitions
-
-```php
-<?php
-// config/routes.php - Route definitions
-// This file should return an array of route patterns mapped to handlers
-
+// config/routes.php
+use spl\DB;
 use spl\SPL;
 use spl\web\Request;
 use spl\web\Response;
 use spl\web\WebException;
-use spl\DB;
 
-// Define the application routes
 return [
-    // Home page route
-    '/' => function(Request $request) {
-        // Render the home template with some data
-        return SPL::render('home.html', [
-            'title' => SPL::config('app.name', 'SPL Application'),
-            'welcome_message' => 'Welcome to your SPL application!',
-            'current_time' => date('Y-m-d H:i:s'),
-            'debug_mode' => SPL_DEBUG ? 'enabled' : 'disabled'
-        ]);
-    },
-
-    // API route to list users
-    '/api/users' => function(Request $request) {
-        // Return user data as JSON (automatically converted)
-        return [
-            'users' => DB::getAll("SELECT id, name, email FROM users"),
-            'count' => DB::getOne("SELECT COUNT(*) FROM users")
-        ];
-    },
-
-    // API route to get a specific user by ID
-    '/api/users/(\d+)' => function(Request $request, $id) {
-        $user = DB::getRow("SELECT * FROM users WHERE id = ?", [$id]);
-
-        if (empty($user)) {
-            throw WebException::notFound("User {$id} not found");
-        }
-
-        // Remove sensitive data before returning
-        unset($user['password']);
-
-        return $user;
-    },
-
-    // API route to create a new user (POST only)
-    '(POST):/api/users' => function(Request $request) {
+    'GET:/' => fn(Request $request) => SPL::render('home.twig', ['count' => DB::getOne('SELECT COUNT(*) FROM users')]),
+    'POST:/api/users' => function (Request $request) {
         $data = $request->getBody();
-
-        // Validate required fields
-        if (empty($data['name']) || empty($data['email'])) {
-            throw WebException::badRequest("Name and email are required");
+        if (!is_array($data) || empty($data['name']) || empty($data['email'])) {
+            throw WebException::badRequest('name and email are required');
         }
-
-        // Check if email already exists
-        $exists = DB::getOne(
-            "SELECT COUNT(*) FROM users WHERE email = ?",
-            [$data['email']]
-        );
-
-        if ($exists) {
-            throw WebException::badRequest("Email already registered");
-        }
-
-        // Insert the new user
-        DB::execute(
-            "INSERT INTO users (name, email, created_at) VALUES (?, ?, ?)",
-            [$data['name'], $data['email'], date('Y-m-d H:i:s')]
-        );
-
-        // Return success response with the new user ID
-        return [
-            'status' => 'success',
-            'message' => 'User created successfully',
-            'id' => DB::insertId()
-        ];
+        DB::execute('INSERT INTO users (name, email) VALUES (?, ?)', [$data['name'], $data['email']]);
+        return Response::json(['id' => (int) DB::insertId()], 201);
     },
-
-    // API route to update a user (PUT only)
-    '(PUT):/api/users/(\d+)' => function(Request $request, $id) {
-        $data = $request->getBody();
-
-        // Check if user exists
-        $exists = DB::getOne("SELECT COUNT(*) FROM users WHERE id = ?", [$id]);
-
-        if (!$exists) {
-            throw WebException::notFound("User {$id} not found");
-        }
-
-        // Build update query dynamically based on provided fields
-        $fields = [];
-        $params = [];
-
-        if (!empty($data['name'])) {
-            $fields[] = "name = ?";
-            $params[] = $data['name'];
-        }
-
-        if (!empty($data['email'])) {
-            $fields[] = "email = ?";
-            $params[] = $data['email'];
-        }
-
-        // Add updated_at timestamp
-        $fields[] = "updated_at = ?";
-        $params[] = date('Y-m-d H:i:s');
-
-        // Add ID to params
-        $params[] = $id;
-
-        // Execute update if there are fields to update
-        if (!empty($fields)) {
-            DB::execute(
-                "UPDATE users SET " . implode(", ", $fields) . " WHERE id = ?",
-                $params
-            );
-        }
-
-        // Return the updated user
-        return DB::getRow("SELECT id, name, email, created_at, updated_at FROM users WHERE id = ?", [$id]);
+    // same regex for both methods, so they share one route
+    'GET:/api/users/(?<id>\d+)' => fn(Request $request, string $id) => DB::getRow('SELECT id, name, email FROM users WHERE id = ?', [(int) $id])
+        ?: throw WebException::notFound($request->getPath()),
+    'DELETE:/api/users/(?<id>\d+)' => function (Request $request, string $id) {
+        DB::execute('DELETE FROM users WHERE id = ?', [(int) $id]);
+        return null;
     },
-
-    // API route to delete a user (DELETE only)
-    '(DELETE):/api/users/(\d+)' => function(Request $request, $id) {
-        // Check if user exists
-        $exists = DB::getOne("SELECT COUNT(*) FROM users WHERE id = ?", [$id]);
-
-        if (!$exists) {
-            throw WebException::notFound("User {$id} not found");
-        }
-
-        // Delete the user
-        DB::execute("DELETE FROM users WHERE id = ?", [$id]);
-
-        // Return success response
-        return [
-            'status' => 'success',
-            'message' => "User {$id} deleted successfully"
-        ];
-    },
-
 ];
 ```
 
-#### config/config.php - Main Configuration File
-
 ```php
 <?php
-// config/config.php - Main configuration file
-// This file should return an array of configuration values
-
-return [
-    // Application settings
-    'app' => [
-        'name' => env('APP_NAME', 'My SPL Application'),
-    ],
-
-    // Twig template settings
-    'twig' => [
-        'template_path' => SPL_ROOT . '/resources/templates',
-        'cache'         => SPL_DEBUG ? false : SPL_ROOT. '/var/cache/views',
-        'auto_reload'  => true,
-    ],
-
-];
-```
-
-#### resources/templates/home.html - Twig Template
-
-```html
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ title }}</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 2rem;
-        }
-        header {
-            border-bottom: 1px solid #eee;
-            margin-bottom: 2rem;
-            padding-bottom: 1rem;
-        }
-        .container {
-            background-color: #f9f9f9;
-            border-radius: 8px;
-            padding: 2rem;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        .info-box {
-            background-color: #e9f5ff;
-            border-left: 4px solid #0066cc;
-            padding: 1rem;
-            margin: 1rem 0;
-        }
-        footer {
-            margin-top: 2rem;
-            text-align: center;
-            font-size: 0.9rem;
-            color: #666;
-        }
-        .api-section {
-            margin-top: 2rem;
-        }
-        code {
-            background-color: #f0f0f0;
-            padding: 0.2rem 0.4rem;
-            border-radius: 3px;
-            font-family: monospace;
-        }
-    </style>
-</head>
-<body>
-    <header>
-        <h1>{{ title }}</h1>
-    </header>
-
-    <div class="container">
-        <h2>{{ welcome_message }}</h2>
-
-        <div class="info-box">
-            <p>This is a simple web application built with Simon's PHP/Prototyping Library (SPL).</p>
-            <p>Current server time: <strong>{{ current_time }}</strong></p>
-            <p>Debug mode is <strong>{{ debug_mode }}</strong>.</p>
-        </div>
-
-        <div class="api-section">
-            <h3>Available API Endpoints:</h3>
-            <ul>
-                <li><code>GET /api/users</code> - List all users</li>
-                <li><code>GET /api/users/{id}</code> - Get a specific user</li>
-                <li><code>POST /api/users</code> - Create a new user</li>
-                <li><code>PUT /api/users/{id}</code> - Update a user</li>
-                <li><code>DELETE /api/users/{id}</code> - Delete a user</li>
-            </ul>
-        </div>
-
-        <p>
-            <a href="/about">About this application</a>
-        </p>
-    </div>
-
-    <footer>
-        Powered by SPL - Simon's PHP/Prototyping Library
-    </footer>
-
-    {% if debug_mode == 'enabled' %}
-    <script>
-        console.log('Debug mode is enabled');
-    </script>
-    {% endif %}
-</body>
-</html>
-```
-
-### CLI Application with Commands
-
-This example demonstrates how to create a CLI application with multiple commands using the SPL CLI functionality:
-
-#### config/commands.php - Command Definitions
-
-```php
-<?php
-// config/commands.php - Command definitions
-// This file should return an array of command names mapped to callables
-
+// config/commands.php
 use spl\CLI;
 use spl\DB;
-use spl\Log;
 
 return [
-    // Command to list users
-    'users:list' => function($options, $args) {
-        $users = DB::getAll("SELECT id, name, email FROM users");
-        
-        if (empty($users)) {
-            CLI::println("[yellow]No users found.[reset]");
-            return;
-        }
-        
-        CLI::println("[bold]ID  | Name                 | Email[reset]");
-        CLI::println("-----|----------------------|------------------------");
-        
-        foreach ($users as $user) {
-            CLI::println(
-                sprintf("%-4s | %-20s | %s", 
-                    $user['id'], 
-                    $user['name'], 
-                    $user['email']
-                )
-            );
-        }
-        
-        CLI::println("\n[green]Total: " . count($users) . " users[reset]");
-    },
-    
-    // Command to show user details
-    'users:show' => function($options, $args) {
-        $id = $args[0] ?? null;
-        
-        if (!$id) {
-            CLI::println("[red]Error: User ID is required[reset]");
-            exit(1);
-        }
-        
-        $user = DB::getRow("SELECT * FROM users WHERE id = ?", [$id]);
-        
-        if (empty($user)) {
-            CLI::println("[red]Error: User not found[reset]");
-            exit(1);
-        }
-        
-        CLI::println("[bold][blue]User Details:[reset]");
-        CLI::println("  [bold]ID:[reset]         {$user['id']}");
-        CLI::println("  [bold]Name:[reset]       {$user['name']}");
-        CLI::println("  [bold]Email:[reset]      {$user['email']}");
-        CLI::println("  [bold]Created:[reset]    {$user['created_at']}");
-        
-        if (!empty($user['updated_at'])) {
-            CLI::println("  [bold]Updated:[reset]    {$user['updated_at']}");
-        }
-    },
-    
-    // Command to create a new user
-    'users:create' => function($options, $args) {
-        $name = CLI::prompt("Enter user name");
-        
-        if (empty($name)) {
-            CLI::println("[red]Error: Name cannot be empty[reset]");
-            exit(1);
-        }
-        
-        $email = CLI::prompt("Enter user email");
-        
-        if (empty($email)) {
-            CLI::println("[red]Error: Email cannot be empty[reset]");
-            exit(1);
-        }
-        
-        // Check if email already exists
-        $exists = DB::getOne("SELECT COUNT(*) FROM users WHERE email = ?", [$email]);
-        
-        if ($exists) {
-            CLI::println("[red]Error: Email already registered[reset]");
-            exit(1);
-        }
-        
-        // Confirm creation
-        if (!CLI::confirm("Create user with these details?", true)) {
-            CLI::println("[yellow]User creation cancelled.[reset]");
-            return;
-        }
-        
-        // Insert the new user
-        DB::execute(
-            "INSERT INTO users (name, email, created_at) VALUES (?, ?, ?)",
-            [$name, $email, date('Y-m-d H:i:s')]
-        );
-        
-        $id = DB::insertId();
-        CLI::println("[green]User created successfully with ID: {$id}[reset]");
-    },
-    
-    // Command to delete a user
-    'users:delete' => function($options, $args) {
-        $id = $args[0] ?? null;
-        
-        if (!$id) {
-            CLI::println("[red]Error: User ID is required[reset]");
-            exit(1);
-        }
-        
-        $user = DB::getRow("SELECT name, email FROM users WHERE id = ?", [$id]);
-        
-        if (empty($user)) {
-            CLI::println("[red]Error: User not found[reset]");
-            exit(1);
-        }
-        
-        // Confirm deletion
-        if (!CLI::confirm("[red]Are you sure you want to delete user {$id} ({$user['name']})?[reset]", false)) {
-            CLI::println("[yellow]User deletion cancelled.[reset]");
-            return;
-        }
-        
-        // Delete the user
-        DB::execute("DELETE FROM users WHERE id = ?", [$id]);
-        CLI::println("[green]User {$id} deleted successfully.[reset]");
-    },
-    
-    // Help command
-    'help' => function($options, $args) {
-        CLI::println("[bold][bright_cyan]SPL CLI Application[reset]");
-        CLI::println("Available commands:");
-        CLI::println("  [green]users:list[reset]           List all users");
-        CLI::println("  [green]users:show [id][reset]      Show details for a specific user");
-        CLI::println("  [green]users:create[reset]         Create a new user");
-        CLI::println("  [green]users:delete [id][reset]    Delete a user");
-        CLI::println("  [green]help[reset]                 Show this help message");
-    }
+    'db:init' => [
+        'description' => 'Create the users table',
+        'handler'     => function (array $options, array $args): ?int {
+            DB::rawExec('CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL)');
+            CLI::println('[green]users table ready[reset]');
+            return null;
+        },
+    ],
+    'users:show' => [
+        'description' => 'Show a user: users:show <id>',
+        'handler'     => function (array $options, array $args): int {
+            $user = DB::getRow('SELECT * FROM users WHERE id = ?', [(int) ($args[0] ?? 0)]);
+            CLI::println($user ? "{$user['id']}: {$user['name']}" : '[red]User not found[reset]');
+            return $user ? 0 : 1;
+        },
+    ],
 ];
 ```
 
-#### cli.php - Entry Script
-
 ```php
 <?php
-// cli.php - Entry script for CLI application
+// public/index.php
+require __DIR__ . '/../vendor/autoload.php';
 
-require_once __DIR__ . '/vendor/autoload.php';
-
-use spl\SPL;
-use spl\CLI;
-
-// Run the application
-// This will:
-// - Initialize the framework
-// - Load environment variables
-// - Handle CLI commands using the commands.php file
-// - Catch and display any uncaught exceptions
-try {
-    SPL::run(__DIR__);
-} catch (Throwable $e) {
-    CLI::println("[red]Error: {$e->getMessage()}[reset]");
-    exit(1);
-}
+spl\SPL::run(dirname(__DIR__));
 ```
-
-#### Usage
-
-```bash
-# Show help
-php cli.php help
-
-# List all users
-php cli.php users:list
-
-# Show user details
-php cli.php users:show 1
-
-# Create a new user (interactive)
-php cli.php users:create
-
-# Delete a user
-php cli.php users:delete 1
-```
-
-### Simple CLI Command
 
 ```php
 <?php
 // cli.php
-require_once 'vendor/autoload.php';
+require __DIR__ . '/vendor/autoload.php';
 
-use spl\SPL;
-use spl\Log;
-use spl\DB;
-
-// Initialize the framework
-SPL::init(__DIR__, true);
-
-// Parse command line arguments
-$options = getopt('', ['action:', 'id:']);
-$action = $options['action'] ?? 'list';
-$id = $options['id'] ?? null;
-
-// Execute the requested action
-try {
-    switch ($action) {
-        case 'list':
-            $users = DB::getAll("SELECT id, name, email FROM users");
-            foreach ($users as $user) {
-                echo "{$user['id']}: {$user['name']} <{$user['email']}>\n";
-            }
-            break;
-
-        case 'get':
-            if (!$id) {
-                throw new InvalidArgumentException("ID is required for 'get' action");
-            }
-            $user = DB::getRow("SELECT * FROM users WHERE id = ?", [$id]);
-            if (empty($user)) {
-                echo "User not found\n";
-                exit(1);
-            }
-            echo "ID: {$user['id']}\n";
-            echo "Name: {$user['name']}\n";
-            echo "Email: {$user['email']}\n";
-            break;
-
-        case 'create':
-            echo "Enter user details:\n";
-            $name = readline("Name: ");
-            $email = readline("Email: ");
-
-            DB::execute(
-                "INSERT INTO users (name, email) VALUES (?, ?)",
-                [$name, $email]
-            );
-
-            echo "User created with ID: " . DB::insertId() . "\n";
-            break;
-
-        default:
-            echo "Unknown action: {$action}\n";
-            echo "Available actions: list, get, create\n";
-            exit(1);
-    }
-} catch (Throwable $e) {
-    Log::error($e->getMessage());
-    echo "Error: {$e->getMessage()}\n";
-    exit(1);
-}
+spl\SPL::run(__DIR__);
 ```
+
+```bash
+php cli.php db:init && php -S localhost:8000 -t public
+curl localhost:8000/api/users -H 'Content-Type: application/json' -d '{"name":"Ann","email":"a@example.com"}'  # 201
+php cli.php users:show 2; echo $?   # User not found, 1
+```
+
+## Known limitations
+
+- No `Allow` header on 405; a HEAD that fails with a 5xx gets the error page body.
+- A `WebException` with an unknown status code (e.g. 418) gives a 500.
+- The `Invalid database configuration: <url>` error includes the password.
