@@ -295,7 +295,8 @@ handle(Request $request): void
   unnamed groups by position, or only the named groups (`(?<id>\d+)`) as named arguments.
 - Return a string (200 HTML), array or `JsonSerializable` (200 JSON), `Response`, or null
   (204); anything else is a 500. A 4xx `WebException` becomes that status with body
-  `<h1>message</h1>`; other exceptions go to `SPL::error()`.
+  `<h1>message</h1>`; one whose code isn't a known status (e.g. 418) becomes a 500 and, like
+  other exceptions, goes to `SPL::error()`.
 
 ### web\Request
 
@@ -442,4 +443,3 @@ php cli.php users:show 2; echo $?   # User not found, 1
 ## Known limitations
 
 - No `Allow` header on 405; a HEAD that fails with a 5xx gets the error page body.
-- A `WebException` with an unknown status code (e.g. 418) gives a 500.

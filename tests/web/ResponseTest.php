@@ -119,6 +119,13 @@ final class ResponseTest extends TestCase {
         $this->assertTrue($response->isServerError());
     }
 
+    public function testFromThrowableUsesServerErrorForUnknownWebExceptionStatus(): void {
+        $response = Response::fromThrowable(new WebException('<b>teapot</b>', 418));
+
+        $this->assertSame(['code' => 500, 'message' => 'Internal Server Error'], $response->getStatus());
+        $this->assertSame('<h1>&lt;b&gt;teapot&lt;/b&gt;</h1>', $response->getBody());
+    }
+
     public function testContentLengthIsAString(): void {
         $this->assertSame('3', Response::text('abc')->getHeader('content-length'));
         $this->assertSame('2', Response::text('é')->getHeader('content-length'));

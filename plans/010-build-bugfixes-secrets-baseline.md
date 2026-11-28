@@ -226,7 +226,7 @@ baseline can go.
   `rg -n 'throw new|Log::' src/database src/Str.php` lists only the 5 messages in the AC.
   Docs: README.md:261, AGENTS.md DB section, Known limitations DSN line removed.
 
-### [ ] M3 — Unknown-status WebException falls back to 500
+### [x] M3 — Unknown-status WebException falls back to 500
 
 - **Approach:** Tests first: `tests/web/ResponseTest.php` 418 case; `tests/SPLTest.php` fixture
   that writes `config/routes.php` into the temp root (`'GET:/teapot' => fn() => throw new
@@ -238,7 +238,13 @@ baseline can go.
 - **Deliverable:** a 418 WebException gives a 500 and logs the WebException itself.
 - **Verify:** `composer test -- --filter 'ResponseTest|SPLTest'` fails before and passes after;
   `composer check` exits 0.
-- **Outcome:**
+- **Outcome:** `Response::fromThrowable()` uses 500 for a code not in `STATUSES`. Before the fix
+  the ResponseTest case threw `Exception: 418 is not a valid HTTP status code` and the SPLTest
+  fixture logged that Exception (from `Response->setStatus()` via `App::handle()`'s catch)
+  instead of the WebException. The fixture calls `\spl\web\App` fully qualified because the
+  fixture's `use spl\SPL` makes `spl\web\App` resolve to `spl\SPL\web\App`. After:
+  ResponseTest+SPLTest 64 tests OK; `composer check` exit 0 (417 tests). Docs: AGENTS.md App
+  section; Known limitations 418 line removed.
 
 ### [ ] M4 — Remove the PHPStan baseline and fix quoteIdentifier docs
 
