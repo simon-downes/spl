@@ -336,7 +336,7 @@ real MySQL/PostgreSQL/SQL Server servers (no drivers or servers here; the masked
 before any connection, so none is needed); SQL Server's QUOTED_IDENTIFIER default is taken from
 the pdo_sqlsrv docs, not run.
 
-PR: pending
+PR: https://github.com/simon-downes/spl/pull/11
 CI: pending
 
 ## Follow-ups
