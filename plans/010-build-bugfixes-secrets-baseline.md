@@ -68,3 +68,196 @@ process). Bug fixes are test-first.
   `git status --short` is empty)
 - Failing before this work: none (`composer check`: cs 0, phpstan 0 with baseline, 404 tests OK)
 - Not included: the user's untracked `prompts/` directory in /workspace (unrelated)
+
+## Decisions
+
+| #   | Decision | Chosen | Rejected | Why | Source |
+|-----|----------|--------|----------|-----|--------|
+| D1  | Scope | The six agreed items; X-Forwarded-For, router limitations and language-feature refactors excluded | Fixing other issues found on the way | Agreed scope; others go to Follow-ups | user |
+| D2  | Non-debug error page title | `Internal Server Error` (same text as the fixed heading); debug keeps the class name | Empty title; "Error" | Matches the 500 status line `error.php` already sends | user (generic title), self (text) |
+| D3  | WebException status whitelist | Keep `Response::STATUSES` as is; unlisted codes fall back to 500 keeping the escaped message | Adding 418 etc. | Agreed | user |
+| D4  | How to mask a password in a URL `parse_url()` rejects | Plain string scan, no parsing: userinfo starts after a leading `scheme://` or `//` (else at 0). If the string has an `@`, the password is from the first `:` in the userinfo to the **last** `@`; if there is no `@`, it is from the first `:` after the userinfo start to the end of the string. Replace it with `<password>`. No `:` (or the first `:` after the last `@`) means no password: unchanged | A regex on `//user:pass@` only; dropping the URL from the message; `Str::buildURL()` | Discovery showed `mysql://root:secret/app` (no `@`) also fails `parse_url()`, so an `@`-only regex leaks it; last `@` covers unencoded `@` in passwords; `buildURL()` needs parsed parts. Over-masking (e.g. a bad port with no `@` becomes `<password>`) only costs detail in an error message | self |
+| D5  | Where the masking helper lives | `private static function maskPassword()` in `Connection` | Public `Str` method | One caller; no new public API to document or support | self |
+| D6  | Which parameters get `#[\SensitiveParameter]` | `Connection::__construct($url)`, `Connection::makeDSN($url)`, `Connection::maskPassword($url)`, `Str::parseURL($url)`, `Str::buildURL($parts)` | Also `parseURL($defaults)`; only the Connection methods | Every function that receives the raw URL or a password; `buildURL()` receives the decoded password; no caller passes secrets in `$defaults` | self |
+| D7  | Test for redacted trace args | `#[RunInSeparateProcess]` test that sets `zend.exception_ignore_args=0`, triggers the bad-DSN exception and checks `getTrace()` args and `getTraceAsString()`; `Str` methods checked by reflection on the parameter attribute | Reflection only; behavioural test for `Str` | No exception can be thrown inside `parseURL()`/`buildURL()` with a URL argument, so their trace frames can't be produced; the Connection frames can | self |
+| D8  | Where the unknown-status fallback lives | `Response::fromThrowable()` checks `static::STATUSES` | Catching inside `App::handle()` | `fromThrowable()` already chooses the status and owns `STATUSES`; any caller benefits | self |
+| D9  | End-to-end test for the 418 fallback | A `tests/SPLTest.php` child-process fixture running `SPL::init()` + `App::handle()` with a routes file | `AppTest` `#[RunInSeparateProcess]` | A 5xx goes to `SPL::error()`, which exits; only the fixture runner survives an exit | self |
+| D10 | `Config::$cache` type error | Widen the docblock to `array<int|string, mixed>` | Casting `$key` to string | `get()` accepts `int|string`; PHP turns numeric string keys into ints anyway, so the cast changes nothing but hides the real type | self |
+| D11 | `Debug::getMeta()` `max()` error | `max([0, ...array_map('strlen', array_keys($meta))])` | Early return for empty `$meta` | Same width for every non-empty array (all callers); one expression | self |
+| D12 | `Debug::getResource()` `substr()` error | `get_resource_id($resource)` in the `#%d` format | Checking `strpos() !== false` | Same output (`#<id>`) without string surgery | self |
+| D13 | `App::dispatch()` `call_user_func` error | `is_callable()` guard after instantiating a class handler, throwing `UnexpectedValueException('Route handler for <METHOD> <path> is not callable; ...')` | `@var` cast or `assert()` | Still a 500 through `SPL::error()` as before (was a `TypeError` from `call_user_func`), with a clearer logged message; `UnexpectedValueException` is what `toResponse()` already throws for a bad handler result | self |
+| D14 | `phpstan-baseline` composer script | Remove it with the baseline | Keep it | Nothing includes a baseline any more and CONTRIBUTING forbids baseline entries, so the script would only create an unused file | self |
+| D15 | Where doc updates go | With the milestone that changes the behaviour | One docs milestone at the end | Each milestone is a complete slice; no stale-docs window between commits | self |
+
+## Requirements
+
+- MUST show `Internal Server Error` as the `<title>` and `<h1>` of the error page when
+  `SPL_DEBUG` is false, with no exception class name; with `SPL_DEBUG` true the title and
+  heading stay the exception class.
+  - AC: `tests/ErrorPageTest.php`: production page contains `<title>Internal Server Error</title>`
+    and `<h1>Internal Server Error</h1>` and not `ErrorException`; debug page contains
+    `<title>ErrorException</title>`.
+- MUST mask the password in the `Invalid database configuration: <url>` message per D4.
+  - AC: `tests/database/ConnectionTest.php` data provider, exact messages:
+    `mysql://user:p/ss@host/db` → `mysql://user:<password>@host/db`;
+    `mysql://user:p#ss@host/db` → `mysql://user:<password>@host/db`;
+    `mysql://u:p@host:abc/db` → `mysql://u:<password>@host:abc/db`;
+    `mysql://u:p@/db` → `mysql://u:<password>@/db`;
+    `mysql://root:secret/app` → `mysql://root:<password>`;
+    `mysql://user@host:abc/db` and `sqlite:////abs/path.db` unchanged.
+- MUST NOT put the URL's password in any other exception or log message in `src/database/` or
+  `src/Str.php`.
+  - AC: `rg -n 'throw new|Log::' src/database src/Str.php` lists only `Invalid database
+    configuration` (masked), `No database name specified`, `No database host specified`,
+    `Unknown database type specified: '<scheme>'` and `Failed to retrieve last insert ID`.
+- MUST redact the raw URL in PHP trace args for `Connection::__construct()`,
+  `Connection::makeDSN()`, the masking helper, `Str::parseURL()` and `Str::buildURL()` (D6).
+  - AC: with `zend.exception_ignore_args=0`, the bad-DSN exception's `getTrace()` frames for
+    `Connection->makeDSN` and `Connection->__construct` have a `SensitiveParameterValue` as
+    `args[0]` and `getTraceAsString()` contains neither `p/ss` nor `user:p`; reflection shows
+    `#[\SensitiveParameter]` on `Str::parseURL()`'s `$url` and `Str::buildURL()`'s `$parts`.
+- MUST turn a `WebException` whose code isn't in `Response::STATUSES` into a 500 response with
+  the escaped message, and `App::handle()` MUST report the original exception through
+  `SPL::error()` instead of throwing from its catch block.
+  - AC: `tests/web/ResponseTest.php`: `fromThrowable(new WebException('<b>teapot</b>', 418))`
+    has status `['code' => 500, 'message' => 'Internal Server Error']` and body
+    `<h1>&lt;b&gt;teapot&lt;/b&gt;</h1>`.
+  - AC: `tests/SPLTest.php` fixture: `App::handle()` on a route that throws that exception exits
+    1 with `spl\web\WebException {` and `teapot` on stderr and no `is not a valid HTTP status code`.
+- MUST make the `Connection::quoteIdentifier()` docblock match the code without changing code.
+  - AC: docblock lists backticks for MySQL and `"identifier"` for PostgreSQL, SQLite and SQL
+    Server (noting pdo_sqlsrv's default QUOTED_IDENTIFIER); `git diff` of the method touches only
+    comment lines.
+- MUST pass `composer phpstan` with 0 errors and no baseline: `phpstan-baseline.neon`,
+  `phpstan-fix.php` and the `phpstan-baseline`/`phpstan-fix` scripts removed, the baseline
+  include removed from `phpstan.neon`, no other PHPStan setting changed, no new ignores.
+  - AC: `composer phpstan` prints `[OK] No errors`; `git diff master -- phpstan.neon` removes only
+    the include and its comment; `rg -c 'phpstan-ignore' src` is unchanged from master (3);
+    `composer validate` passes.
+- MUST keep the behaviour of the code changed for PHPStan, covered by tests.
+  - AC: existing tests pass; new `DebugTest` stream-resource test (`resource(#<id>; stream) {`
+    with the id from `(int) $fh`) and new `AppTest` test: a non-invokable class handler
+    (`stdClass`) throws `UnexpectedValueException` naming `GET /x`, which `fromThrowable()` turns
+    into a 500.
+- MUST update the docs for every behaviour changed here and remove the fixed Known limitations,
+  keeping the rest.
+  - AC: `rg -n 'Internal Service|class name, as|still in the page title|phpstan-fix|phpstan-baseline|so does the error|unknown status code \(e.g. 418\) gives|Invalid database configuration: <url>. error includes' README.md AGENTS.md CONTRIBUTING.md`
+    finds nothing; AGENTS.md Known limitations keeps the 405/HEAD line; the X-Forwarded-For
+    note (AGENTS.md `getSourceIP()`) is unchanged.
+- MUST pass `composer check`.
+  - AC: `composer check` exits 0.
+
+Out of scope: X-Forwarded-For trust, router limitations (405 `Allow`, HEAD 5xx body), PHP
+language-feature refactors, `getDSN()`/`getInfo()` returning the password (documented), other
+non-4xx WebException codes, any other change.
+
+## Design
+
+### Overview
+
+Four independent fixes plus a tooling cleanup, each with its tests and docs: error page text in
+`src/error.php`; password masking and `#[\SensitiveParameter]` in `Connection` and `Str`; a status
+fallback in `Response::fromThrowable()`; type-level fixes in `Config`, `Debug` and `App` so the
+baseline can go.
+
+### Code structure
+
+- `src/error.php`: lines 53 and 145 only.
+- `src/database/Connection.php`: new `private static function maskPassword(#[\SensitiveParameter] string $url): string`
+  next to `makeDSN()`; attributes on `__construct()`/`makeDSN()`; quoteIdentifier docblock.
+- `src/Str.php`: attributes on `parseURL()` `$url` and `buildURL()` `$parts`.
+- `src/web/Response.php`: `fromThrowable()` falls back to 500.
+- `src/util/Config.php`, `src/util/Debug.php`, `src/web/App.php`: D10–D13.
+- Tests follow the existing files: `tests/ErrorPageTest.php` (render per mode),
+  `tests/database/ConnectionTest.php` (data providers, `#[RunInSeparateProcess]`),
+  `tests/StrTest.php`, `tests/web/ResponseTest.php`, `tests/SPLTest.php` (`runFixture()`),
+  `tests/util/DebugTest.php`, `tests/web/AppTest.php` (`TestableApp`).
+
+### Non-functional
+
+- Secrets: the password never appears in the masked message (mechanism D4) or in PHP trace args
+  (`SensitiveParameterValue`, D6). `getDSN()`/`getInfo()` still return it by design (documented).
+
+## Milestones
+
+### [ ] M1 — Generic error page title and heading
+
+- **Approach:** In `tests/ErrorPageTest.php` change `testProductionPageHidesExceptionData` to
+  assert `<title>Internal Server Error</title>`, `<h1>Internal Server Error</h1>` and no
+  `ErrorException`; add a debug assertion for `<title>ErrorException</title>`. See them fail,
+  then in `src/error.php` use `SPL_DEBUG ? $h($err['name']) : 'Internal Server Error'` for the
+  title and fix the heading text. Docs: README.md:88 and AGENTS.md:61-62.
+- **Test seam:** rendering `src/error.php` with `SPL_DEBUG` defined (separate process).
+- **Deliverable:** production page shows no class name; heading spelled right.
+- **Verify:** `composer test -- --filter ErrorPageTest` fails before the fix and passes after;
+  `composer check` exits 0.
+- **Outcome:**
+
+### [ ] M2 — Mask DSN passwords in errors and traces
+
+- **Approach:** Tests first in `tests/database/ConnectionTest.php`: data provider of D4 cases
+  through `new Connection($url)` (makeDSN throws before any connection) asserting the exact
+  message and that the secret is absent; a `#[RunInSeparateProcess]` test that does
+  `ini_set('zend.exception_ignore_args', '0')`, catches the exception for
+  `mysql://user:p/ss@host/db` and checks the `Connection->makeDSN` and `Connection->__construct`
+  frames and `getTraceAsString()`. In `tests/StrTest.php`, a reflection test for the two `Str`
+  attributes. See them fail. Then add `maskPassword()` (D4) and the attributes (D6). Audit with
+  `rg -n 'throw new|Log::' src/database src/Str.php`. Docs: README.md:261, AGENTS.md:174 area,
+  remove AGENTS.md Known limitations line 440.
+- **Test seam:** `new Connection($url)` exception message and trace; `ReflectionParameter`
+  attributes for `Str`.
+- **Edge cases:** no `@` → mask to end; `@` but no `:` in userinfo → unchanged; unencoded `@`
+  in password → last `@` ends it; no `scheme://` → userinfo starts at 0.
+- **Deliverable:** a malformed DSN reports `mysql://user:<password>@host/db`; trace args redacted.
+- **Verify:** `composer test -- --filter 'ConnectionTest|StrTest'` fails before and passes after;
+  `composer check` exits 0.
+- **Outcome:**
+
+### [ ] M3 — Unknown-status WebException falls back to 500
+
+- **Approach:** Tests first: `tests/web/ResponseTest.php` 418 case; `tests/SPLTest.php` fixture
+  that writes `config/routes.php` into the temp root (`'GET:/teapot' => fn() => throw new
+  WebException('teapot', 418)`) and runs `SPL::init(__DIR__); spl\web\App::handle(new
+  spl\web\Request('GET', 'localhost', '/teapot'));`. See them fail. Then in
+  `Response::fromThrowable()` set `$code = 500` when `!isset(static::STATUSES[$code])`; update its
+  docblock. Docs: AGENTS.md:290-292 (App) and remove Known limitations line 439.
+- **Test seam:** `Response::fromThrowable()`; the fixture's exit code and stderr.
+- **Deliverable:** a 418 WebException gives a 500 and logs the WebException itself.
+- **Verify:** `composer test -- --filter 'ResponseTest|SPLTest'` fails before and passes after;
+  `composer check` exits 0.
+- **Outcome:**
+
+### [ ] M4 — Remove the PHPStan baseline and fix quoteIdentifier docs
+
+- **Approach:** Add the two behaviour tests (DebugTest stream resource; AppTest non-invokable
+  class handler) and run them against the current code (stream passes; handler fails with
+  `TypeError`). Fix D10–D13. Delete `phpstan-baseline.neon` and `phpstan-fix.php`, remove the
+  include (and its comment) from `phpstan.neon` and both scripts from `composer.json` (D14).
+  Fix the `quoteIdentifier()` docblock. Rewrite CONTRIBUTING.md's PHPStan section without the
+  baseline and `phpstan-fix`.
+- **Test seam:** `Debug::toString()` on a stream; `TestableApp::dispatchRequest()`; `composer phpstan`.
+- **Deliverable:** `composer phpstan` reports no errors with no baseline.
+- **Verify:** `composer phpstan` `[OK] No errors`; `composer validate`; `composer check` exits 0;
+  `rg -n 'phpstan-fix|phpstan-baseline' --glob '!plans/**' .` finds nothing.
+- **Outcome:**
+
+## Deviations
+
+## Risks
+
+- D4 can over-mask (a bad port in a URL without `@` shows as `<password>`), and a password in a
+  URL that has no `:` at all (e.g. a typo using `;`) can't be recognised. Accepted: it only
+  affects an error message for a URL PHP can't parse.
+
+## Review
+
+- Plan review:
+- Code review:
+- Merge risk:
+
+## Outcome
+
+PR: pending
+CI: pending
+
+## Follow-ups
