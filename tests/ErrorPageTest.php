@@ -52,8 +52,20 @@ final class ErrorPageTest extends TestCase {
 
         $html = $this->render(new ErrorException('secret <details>', 0, E_WARNING, '/tmp/secret.php', 3));
 
-        $this->assertStringContainsString('Internal Service Error', $html);
+        $this->assertStringContainsString('<title>Internal Server Error</title>', $html);
+        $this->assertStringContainsString('<h1>Internal Server Error</h1>', $html);
+        $this->assertStringNotContainsString('ErrorException', $html);
         $this->assertStringNotContainsString('secret', $html);
+    }
+
+    #[RunInSeparateProcess]
+    public function testDebugPageShowsExceptionClass(): void {
+        define('SPL_DEBUG', true);
+
+        $html = $this->render(new ErrorException('boom', 0, E_WARNING));
+
+        $this->assertStringContainsString('<title>ErrorException</title>', $html);
+        $this->assertStringContainsString('<h1>ErrorException</h1>', $html);
     }
 
     private function render(Throwable $error): string {

@@ -85,7 +85,7 @@ The error is always logged with a stack trace (see Logging below).
 
 For CLI output, the stack trace is written to STDERR.
 
-For web output, a debug page is shown if `SPL_DEBUG` is `true`, otherwise a generic `500` error page is shown (the exception's class name is still in the page title).
+For web output, a debug page is shown if `SPL_DEBUG` is `true`, otherwise a generic `500 Internal Server Error` page is shown with nothing from the exception on it.
 
 Once `SPL::init()` has run, uncaught exceptions and fatal errors go through the same thing.
 

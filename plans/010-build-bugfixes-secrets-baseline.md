@@ -181,7 +181,7 @@ baseline can go.
 
 ## Milestones
 
-### [ ] M1 — Generic error page title and heading
+### [x] M1 — Generic error page title and heading
 
 - **Approach:** In `tests/ErrorPageTest.php` change `testProductionPageHidesExceptionData` to
   assert `<title>Internal Server Error</title>`, `<h1>Internal Server Error</h1>` and no
@@ -192,7 +192,11 @@ baseline can go.
 - **Deliverable:** production page shows no class name; heading spelled right.
 - **Verify:** `composer test -- --filter ErrorPageTest` fails before the fix and passes after;
   `composer check` exits 0.
-- **Outcome:**
+- **Outcome:** `src/error.php` title is `Internal Server Error` outside debug and the heading typo
+  is fixed; README.md:88 and AGENTS.md:61-63 updated. Before the fix
+  `testProductionPageHidesExceptionData` failed (`Internal Service Error`, no
+  `<title>Internal Server Error</title>`); after: ErrorPageTest 4 tests OK, `composer check` exit 0
+  (405 tests).
 
 ### [ ] M2 — Mask DSN passwords in errors and traces
 
