@@ -311,7 +311,12 @@ final class SPLTest extends TestCase {
 
         self::assertSame(1, $result['exit'], $result['stderr']);
         self::assertSame(1, substr_count($result['stderr'], self::MESSAGE), $result['stderr']);
-        self::assertStringContainsString("{$failure} file_put_contents({$this->root}/app.log)", $result['stderr']);
+        // PHP 8.6.0-dev leaves the path out of the warning: file_put_contents(): Failed to open stream
+        $path = preg_quote("{$this->root}/app.log", '/');
+        self::assertMatchesRegularExpression(
+            '/' . preg_quote($failure, '/') . " file_put_contents\\(({$path})?\\): Failed to open stream: Is a directory/",
+            $result['stderr'],
+        );
         self::assertStringNotContainsString('PHP Fatal error', $result['stderr']);
     }
 

@@ -271,6 +271,12 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
 - M3: added D20 (`COMPOSER_NO_BLOCKING=1` in the lowest job). Found while verifying: with Composer
   2.11.3, `--prefer-lowest` skips every version with a security advisory, so without it the job
   would not test the declared minimums. No scope change.
+- CI fix round 1: the 8.6 leg failed `SPLTest::testLogWriteFailureStillReportsTheError` (both
+  data sets) because PHP 8.6.0-dev's warning reads `file_put_contents(): Failed to open stream: Is a
+  directory`, without the path 8.4/8.5 print. The test now matches the message with the path
+  optional (still requiring the function, `Failed to open stream` and `Is a directory`). A test
+  assumption, not an outside failure, so the leg stays blocking (D3). Run 46165333392: the other
+  four jobs passed.
 - M3: cache keys are per job rather than shared (D9), so the parallel jobs don't race to save one
   key. No scope change.
 
