@@ -326,7 +326,7 @@ Delivered `.github/workflows/ci.yml` (Checks on 8.4; Tests on 8.4/8.5/8.6; lowes
 `composer check` OK (cs 0, PHPStan 0, 421 tests), actionlint v1.7.12 clean, lowest deps pass in a
 /tmp copy. Not verified locally: PHP 8.5/8.6 (CI only).
 
-PR: pending
+PR: https://github.com/simon-downes/spl/pull/12
 CI: pending
 
 ## Follow-ups
