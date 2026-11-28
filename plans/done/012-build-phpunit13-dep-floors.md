@@ -213,7 +213,7 @@ errors`, `OK (421 tests, 1096 assertions)`), no PHPUnit or PHP deprecations with
 `composer audit` clean, and the lowest versions pass phpstan and the tests locally. Not
 verified locally: PHP 8.5/8.6 (CI only).
 
-PR: pending
+PR: https://github.com/simon-downes/spl/pull/14
 CI: pending
 
 ## Follow-ups
