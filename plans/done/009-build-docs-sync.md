@@ -319,7 +319,7 @@ snippets with assertions, and cross-checks signatures against src/.
 
 ## Outcome
 
-PR: pending
+PR: https://github.com/simon-downes/spl/pull/10
 CI: pending
 
 ## Follow-ups
