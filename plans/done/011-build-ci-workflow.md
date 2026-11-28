@@ -333,7 +333,11 @@ Delivered `.github/workflows/ci.yml` (Checks on 8.4; Tests on 8.4/8.5/8.6; lowes
 /tmp copy. Not verified locally: PHP 8.5/8.6 (CI only).
 
 PR: https://github.com/simon-downes/spl/pull/12
-CI: pending
+CI: passed (run https://github.com/simon-downes/spl/actions/runs/46165490299 at 876540a, after one fix
+round for the 8.6 leg): Checks (PHP 8.4) pass; Tests (PHP 8.4) pass, PHP 8.4.28, 421 tests;
+Tests (PHP 8.5) pass, PHP 8.5.13, 421 tests; Tests (PHP 8.6) pass, setup-php's 8.6.0 nightly, 421
+tests; Tests (PHP 8.4, lowest dependencies) pass, twig 3.9.0, PHPStan OK, 421 tests. Every job
+restored a `composer-Linux-` cache key. No leg is experimental.
 
 ## Follow-ups
 
