@@ -165,9 +165,12 @@ class Env {
      *   quote: `"a # b" c # d` gives `"a # b" c`. A value with no closing quote has no quoted part.
      * - `${VAR}` references are replaced with the variable's current value, except in single-quoted values.
      *
+     * Values can be secrets (e.g. DB_DSN), so they are a #[\SensitiveParameter] here and in
+     * interpolate() and PHP redacts them in stack trace arguments.
+     *
      * @throws RuntimeException If an embedded variable is undefined
      */
-    protected static function parseValue(string $value): string {
+    protected static function parseValue(#[\SensitiveParameter] string $value): string {
 
         if (preg_match('/^([\'"])(.*?)\1\s*(?:#.*)?$/', trim($value), $matches)) {
 
@@ -194,7 +197,7 @@ class Env {
      *
      * @throws RuntimeException If an embedded variable is undefined
      */
-    protected static function interpolate(string $value): string {
+    protected static function interpolate(#[\SensitiveParameter] string $value): string {
 
         preg_match_all('/\${.*?}/', $value, $matches);
 

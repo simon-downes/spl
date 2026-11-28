@@ -176,8 +176,8 @@ getInfo(): array
 - A URL that `parse_url()` rejects throws `Invalid database configuration: <url>` with the
   password masked (`mysql://user:<password>@host/db`; without an `@`, everything after the
   first `:` past `scheme://`). The URL parameters of `Connection::__construct()`,
-  `Str::parseURL()` and `Str::buildURL()` are `#[\SensitiveParameter]`, so trace arguments
-  are redacted.
+  `Str::parseURL()` and `Str::buildURL()`, and the `.env` value parsing in `Env`, are
+  `#[\SensitiveParameter]`, so trace arguments are redacted.
 
 ### Random and Str
 

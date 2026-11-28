@@ -84,7 +84,7 @@ class Connection {
      */
     public function __construct(#[\SensitiveParameter] string $url) {
 
-        $this->dsn = $this->makeDSN($url);
+        $this->dsn = $this->makeDSN(($url));
 
         $this->stats = (object) [
             'prepare_time' => 0.00,

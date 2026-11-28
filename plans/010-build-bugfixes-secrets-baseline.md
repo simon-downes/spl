@@ -1,6 +1,6 @@
 # 010 — Bug fixes: error page title, DSN password masking, unknown WebException status, PHPStan baseline
 
-Status: reviewing
+Status: done
 Branch: build-it/010-bugfixes-secrets-baseline (base: master @ 0a5b99b)
 Worktree: /workspace/.git/build-it-worktrees/010-bugfixes-secrets-baseline
 
@@ -78,7 +78,7 @@ process). Bug fixes are test-first.
 | D3  | WebException status whitelist | Keep `Response::STATUSES` as is; unlisted codes fall back to 500 keeping the escaped message | Adding 418 etc. | Agreed | user |
 | D4  | How to mask a password in a URL `parse_url()` rejects | Plain string scan, no parsing: userinfo starts after a leading `scheme://` or `//` (else at 0). If the string has an `@`, the password is from the first `:` in the userinfo to the **last** `@`; if there is no `@`, it is from the first `:` after the userinfo start to the end of the string. Replace it with `<password>`. No `:` (or the first `:` after the last `@`) means no password: unchanged | A regex on `//user:pass@` only; dropping the URL from the message; `Str::buildURL()` | Discovery showed `mysql://root:secret/app` (no `@`) also fails `parse_url()`, so an `@`-only regex leaks it; last `@` covers unencoded `@` in passwords; `buildURL()` needs parsed parts. Over-masking (e.g. a bad port with no `@` becomes `<password>`) only costs detail in an error message | self |
 | D5  | Where the masking helper lives | `private static function maskPassword()` in `Connection` | Public `Str` method | One caller; no new public API to document or support | self |
-| D6  | Which parameters get `#[\SensitiveParameter]` | `Connection::__construct($url)`, `Connection::makeDSN($url)`, `Connection::maskPassword($url)`, `Str::parseURL($url)`, `Str::buildURL($parts)` | Also `parseURL($defaults)`; only the Connection methods | Every function that receives the raw URL or a password; `buildURL()` receives the decoded password; no caller passes secrets in `$defaults` | self |
+| D6  | Which parameters get `#[\SensitiveParameter]` | `Connection::__construct($url)`, `Connection::makeDSN($url)`, `Connection::maskPassword($url)`, `Str::parseURL($url)`, `Str::buildURL($parts)`, and (after code review) `Env::parseValue($value)`/`Env::interpolate($value)`, which receive the raw `DB_DSN` line from `.env` | Also `parseURL($defaults)`; only the Connection methods | Every function that receives the raw URL or a password; `buildURL()` receives the decoded password; no caller passes secrets in `$defaults` | self |
 | D7  | Test for redacted trace args | `#[RunInSeparateProcess]` test that sets `zend.exception_ignore_args=0`, triggers the bad-DSN exception and checks `getTrace()` args and `getTraceAsString()`; `Str` methods checked by reflection on the parameter attribute | Reflection only; behavioural test for `Str` | No exception can be thrown inside `parseURL()`/`buildURL()` with a URL argument, so their trace frames can't be produced; the Connection frames can | self |
 | D8  | Where the unknown-status fallback lives | `Response::fromThrowable()` checks `static::STATUSES` | Catching inside `App::handle()` | `fromThrowable()` already chooses the status and owns `STATUSES`; any caller benefits | self |
 | D9  | End-to-end test for the 418 fallback | A `tests/SPLTest.php` child-process fixture running `SPL::init()` + `App::handle()` with a routes file | `AppTest` `#[RunInSeparateProcess]` | A 5xx goes to `SPL::error()`, which exits; only the fixture runner survives an exit | self |
@@ -269,6 +269,11 @@ baseline can go.
 
 ## Deviations
 
+- Review: `Env::parseValue()`/`Env::interpolate()` also get `#[\SensitiveParameter]` (D6), with a
+  `tests/util/EnvTest.php` trace test, because the risk pass found they carry the raw `DB_DSN`
+  value in trace args when a `${VAR}` reference is undefined. Stays within item 2 ("any other
+  function in the DSN path"); AGENTS.md DB bullet mentions it.
+
 ## Risks
 
 - D4 can over-mask (a bad port in a URL without `@` shows as `<password>`), and a password in a
@@ -277,6 +282,9 @@ baseline can go.
 - A URL with no scheme (`root:secret@host/db`) parses with `root` as the scheme, so `Unknown
   database type specified: 'root'` shows the username (never the password). Accepted: usernames
   aren't secret and the message is needed to diagnose the URL.
+- `getDSN()`/`getInfo()` return the password (documented), and `d()`/`dd()` of a `Connection` or
+  the `DB` facade's connection prints `dsn->pass` (Debug dumps all properties by reflection). Out
+  of scope; listed in Follow-ups.
 
 ## Review
 
@@ -288,12 +296,57 @@ baseline can go.
   no-behaviour-change cleanups and the docblock has no test seam. ❓ does `mysql://user@host:abc/db`
   reach the message? Checked: `parse_url()` returns false, so the "unchanged" AC is reachable.
   No ❌, so no second pass.
-- Code review:
-- Merge risk:
+- Code review: general and risk roles, run by the orchestrator as two separate deliberate passes
+  over `git diff 0a5b99b...HEAD` against references/CODE-REVIEW.md (no reviewer subagent in this
+  session). One round.
+  - risk ⚠️ `src/util/Env.php` `parseValue()`/`interpolate()`: with `zend.exception_ignore_args=0`
+    an undefined `${VAR}` in `DB_DSN=mysql://user:secret@${HOST}/app` puts the raw value in the
+    trace args (`getTraceAsString()` shows `'mysql://user:se...'`). Agreed (DSN path, realistic
+    config typo): fixed with `#[\SensitiveParameter]`; new EnvTest trace test failed first
+    ("a string is an instance of SensitiveParameterValue") and passes.
+  - risk ℹ️ `d()` of a Connection dumps `dsn->pass`: agreed but out of scope (pre-existing,
+    documented via getDSN/getInfo) → Follow-ups.
+  - risk, checked with no finding: masked message reaches the log, CLI stderr and debug page
+    (only via `getMessage()`); `Debug::getTrace()` and `error.php` print no args; `SPL::summary()`
+    uses the message only; PDO's `$password` is already `#[\SensitiveParameter]` and the PDO DSN
+    string has no password; `DB::__callStatic()` frames hold only method name/args; other
+    `makeDSN()` messages carry no userinfo (username-only case under Risks); query-string options
+    are never in a message.
+  - general ℹ️ `makeDSN(($url))` → `makeDSN($url)` paren cleanup traced to no requirement:
+    reverted.
+  - general ℹ️ AGENTS.md doesn't say a non-invokable class handler gives a 500: rejected, that
+    was already the behaviour (via `TypeError`) and "anything else is a 500" covers it.
+  - Spec check: every MUST traced to code and a passing test (R1 ErrorPageTest; R2
+    `testInvalidURLErrorMasksPassword`; R3 rg audit; R4 `testTraceArgumentsRedactTheURL`,
+    `testURLParametersAreSensitive`; R5 ResponseTest + SPLTest fixture; R6 comment-only diff; R7
+    `composer phpstan`; R8 DebugTest/AppTest; R9 docs rg finds nothing; R10 `composer check`).
+  - Browser evidence: production-mode app under `php -S 127.0.0.1:8400` with a malformed
+    `DB_DSN`: `/db` returns 500 with `<title>Internal Server Error</title>` and
+    `<h1>Internal Server Error</h1>`; the log has `mysql://user:<password>@localhost/app` and no
+    `p/ss`; `/teapot` (418 WebException) returns 500 and logs the WebException (code 418).
+- Merge risk: Low: changes are narrow (an error-page string, a message mask, a status fallback,
+  type-only fixes) and each failure path is no worse than before (an unrecognised password stays
+  unmasked as it was; a non-callable handler is still a 500), all covered by tests.
 
 ## Outcome
+
+All four milestones delivered as planned plus the Env review fix. `composer check`: cs 0 files,
+PHPStan `[OK] No errors` with no baseline, PHPUnit 420 tests OK. Not verified: masking against
+real MySQL/PostgreSQL/SQL Server servers (no drivers or servers here; the masked message is thrown
+before any connection, so none is needed); SQL Server's QUOTED_IDENTIFIER default is taken from
+the pdo_sqlsrv docs, not run.
 
 PR: pending
 CI: pending
 
 ## Follow-ups
+
+- `Debug` dumps every property by reflection, so `d($connection)` shows `dsn->pass`; consider
+  redacting `pass`/`password` properties or keeping the password out of `$dsn`.
+- `Response::fromThrowable()` uses any listed code from a `WebException`, including 2xx/3xx (e.g.
+  `new WebException('x', 200)` gives a 200); consider restricting it to 4xx/5xx.
+- `App` treats every string handler as a class name, so a function-name callable string
+  (`'strtoupper'`) fails with "Class not found".
+- `src/error.php` lacks `declare(strict_types=1)` and has a commented-out `$names` block that is
+  unused.
+- `Response::fromThrowable()` has a `TOOD` typo in its comment.

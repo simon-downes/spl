@@ -3,8 +3,10 @@
 namespace spl\tests\util;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use SensitiveParameterValue;
 use spl\util\Env;
 
 final class EnvTest extends TestCase {
@@ -238,6 +240,35 @@ final class EnvTest extends TestCase {
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage("Undefined environment variable: 'SPL_TEST_UNDEFINED'");
         Env::load($this->file);
+    }
+
+    /**
+     * Values can be secrets (e.g. DB_DSN), so trace arguments must not show them. PHP only records
+     * trace arguments with zend.exception_ignore_args off (its built-in default).
+     */
+    #[RunInSeparateProcess]
+    public function testUndefinedReferenceTraceRedactsTheValue(): void {
+        ini_set('zend.exception_ignore_args', '0');
+        $this->writeEnv(['SPL_TEST_DSN=mysql://user:secret@${SPL_TEST_UNDEFINED}/app']);
+
+        try {
+            Env::load($this->file);
+            $this->fail('Expected RuntimeException');
+        }
+        catch (RuntimeException $e) {
+            $frames = [];
+            foreach ($e->getTrace() as $frame) {
+                if (in_array($frame['function'], ['parseValue', 'interpolate'], true)) {
+                    $frames[$frame['function']] = $frame['args'] ?? [];
+                }
+            }
+
+            $this->assertSame(['interpolate', 'parseValue'], array_keys($frames));
+            foreach ($frames as $args) {
+                $this->assertInstanceOf(SensitiveParameterValue::class, $args[0] ?? null);
+            }
+            $this->assertStringNotContainsString('user:se', $e->getTraceAsString());
+        }
     }
 
     public function testGetStripsQuotesFromEnvironmentValues(): void {
