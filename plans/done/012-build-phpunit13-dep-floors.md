@@ -214,6 +214,6 @@ errors`, `OK (421 tests, 1096 assertions)`), no PHPUnit or PHP deprecations with
 verified locally: PHP 8.5/8.6 (CI only).
 
 PR: https://github.com/simon-downes/spl/pull/14
-CI: pending
+CI: passed (run https://github.com/simon-downes/spl/actions/runs/46180957088 at 533a6b3: Checks 8.4, Tests 8.4/8.5/8.6, Tests 8.4 lowest dependencies all pass)
 
 ## Follow-ups
