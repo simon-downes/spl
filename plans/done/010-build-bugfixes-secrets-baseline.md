@@ -337,7 +337,7 @@ before any connection, so none is needed); SQL Server's QUOTED_IDENTIFIER defaul
 the pdo_sqlsrv docs, not run.
 
 PR: https://github.com/simon-downes/spl/pull/11
-CI: pending
+CI: none (the repository has no CI checks)
 
 ## Follow-ups
 
