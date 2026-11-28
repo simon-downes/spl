@@ -138,7 +138,7 @@ forces, then the declared floors, the lowest-deps verification and the docs.
   --display-deprecations --display-all-issues` → `OK`, no issue sections; no
   `expectExceptionMessage(` left in tests/.
 
-### [ ] M2 — Raise the declared floors and verify the lowest versions
+### [x] M2 — Raise the declared floors and verify the lowest versions
 
 - **Approach:** set the D4/D5 constraints, run `composer update --lock`, confirm the lock's
   package versions are unchanged apart from M1. In a scratch copy of the worktree under /tmp (`rsync`
@@ -149,7 +149,17 @@ forces, then the declared floors, the lowest-deps verification and the docs.
 - **Verify:** `composer validate --strict` and `composer audit` pass; `composer check` passes;
   in the scratch copy the lowest install resolves phpunit 13.4.0, twig 3.31.1 and the D5
   floors, and `composer phpstan` and `composer test` pass there.
-- **Outcome:**
+- **Outcome:** composer.json now requires twig `^3.31.1`, phpstan `^2.3`, strict-rules `^2.1`
+  (phpstan-phpunit `^2.1`, deprecation-rules `^2.0`, php-cs-fixer `^3.95` already matched D5).
+  `composer update --lock` changed only the lock's `content-hash`; a name/version diff of the
+  lock against M1's is empty. `composer validate --strict` → valid; `composer audit` → no
+  advisories. Lowest scratch copy (tar of the worktree without vendor/.git, deleted after):
+  resolved phpunit 13.4.0, twig 3.31.1, phpstan 2.3.0, strict-rules 2.1.0, phpstan-phpunit
+  2.1.0, deprecation-rules 2.0.0, php-cs-fixer 3.95.5 (3.95.0–3.95.4 don't allow sebastian/diff
+  9, which PHPUnit 13 needs, per `composer why-not`); `composer phpstan` → `[OK] No errors`;
+  `php -d error_reporting=-1 vendor/bin/phpunit --display-phpunit-deprecations
+  --display-deprecations` → `OK (421 tests, 1096 assertions)`; cs-check → 0 files. Docs:
+  AGENTS.md:24 `twig/twig ^3.31.1`, CONTRIBUTING.md:65 `PHPUnit 13`.
 
 ## Deviations
 

@@ -62,7 +62,7 @@ composer phpstan   # analyse (0 errors expected)
 
 ## Testing
 
-PHPUnit 12, configured in `phpunit.xml.dist`. A test run fails on any warning, notice, deprecation, risky test or stray output.
+PHPUnit 13, configured in `phpunit.xml.dist`. A test run fails on any warning, notice, deprecation, risky test or stray output.
 
 ```bash
 composer test                      # all tests
