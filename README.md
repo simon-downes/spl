@@ -256,7 +256,9 @@ Set `DB_DSN` and use the `DB` facade; it connects on first use.
 
 - `mysql://user:p%40ss@localhost/app` - percent-encode odd characters in the password
 - `pgsql://user:pass@localhost:5432/app`
-- `sqlite://localhost/var/app.db` - relative to the app root (`sqlite:///abs/path.db` for absolute, `sqlite://localhost/:memory:` for in-memory)
+- `sqlite://localhost/var/app.db` - relative to the app root, and `var/` must exist (`sqlite:///abs/path.db` for absolute, `sqlite://localhost/:memory:` for in-memory)
+
+Don't log or echo `DB_DSN`: it has the password in it, and so does the error you get for a malformed one.
 
 ```php
 $users = DB::getAll('SELECT * FROM users WHERE status = ?', ['active']);

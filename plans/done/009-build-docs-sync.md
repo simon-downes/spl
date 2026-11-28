@@ -1,6 +1,6 @@
 # 009 — Sync AGENTS.md, README.md and CONTRIBUTING.md with the code
 
-Status: reviewing
+Status: done
 Branch: build-it/009-docs-sync (base: master @ 572099d)
 Worktree: /workspace/.git/build-it-worktrees/009-docs-sync
 
@@ -274,6 +274,12 @@ snippets with assertions, and cross-checks signatures against src/.
   identical. Reported as a discrepancy.
 - Some behaviour (Postgres/MySQL/SQL Server DSNs, real HTTPS, Windows paths) can't be run
   here; those statements are checked against the code only.
+- The ~73 leftover `/tmp/spl*` 0-byte files (dated before this resume) are not from the test
+  suite: a `composer test` run adds no `/tmp/spl*` entries (before/after listing). They come
+  from this build's own throwaway harness (`/tmp/spl-docs-verify/asserts.php` `child()`
+  used `tempnam('/tmp', 'spl') . '.php'` and only removed the `.php` file), 19 per run. The
+  harness was fixed on resume; the older entries were left in place as briefed; the 19
+  from this session's first run were removed with the harness.
 
 ## Review
 
@@ -282,6 +288,34 @@ snippets with assertions, and cross-checks signatures against src/.
   ℹ️ README's routes/commands examples weren't run by any Verify: M2 now builds a second
   app from them. ℹ️ The stale-claims regex (`8\.1`, `503`) can hit correct text:
   kept, every hit is checked by hand. No ❌, so no second pass.
+- Code review: 1 round, self-conducted (no subagent tool) as two separate passes against
+  references/CODE-REVIEW.md, scope 572099d...HEAD (AGENTS.md, README.md, CONTRIBUTING.md,
+  composer.json, this plan).
+  - `general` (docs vs code): re-checked against src/ the claims not already covered by
+    asserts.php: same-regex routes share one entry (App.php:208-231, so the example's
+    GET/DELETE pair works), `error()` exits unless `$exit` is 0 (SPL.php:218), body is
+    `$_POST` else raw input (Request.php:55-58), Config `has()` is not-null (Config.php:75),
+    getInfo() clones the DSN incl. password (Connection.php:584), Response magic getters
+    (Response.php:179-184), CLI token list (CLI.php:70-104), `SPL_START_TIME`
+    (bootstrap.php:18), `APP_LOG_LEVEL` default INFO (Log.php:174). ℹ️ README said EOF gives
+    the default for every prompt; `select()` without a default throws: fixed (M2). No ❌/⚠️.
+  - `risk`: debug-on-by-default warning present in README and AGENTS Rules; X-Forwarded-For
+    forgery and `Random::string()` caveats present in AGENTS; Twig/`htmlspecialchars()` advice
+    present. ⚠️ README's Database section didn't say the DSN (and the malformed-DSN error)
+    carry the password, though `SPL::error()` logs that error: fixed with one line.
+    ℹ️ README's SQLite `var/app.db` didn't say the directory must exist (PDO fails): fixed.
+    ℹ️ The AGENTS example app's DELETE route has no auth: rejected, it's a local prototype
+    example as before and the docs don't claim auth; adding it would exceed D7.
+  - The stale-claims rg has one hit, AGENTS.md:181 `allowed = '...'`: the correct
+    `Random::string()` signature default, kept.
+  - Spec check: every MUST traced to its AC evidence in M1-M3 Outcomes and the final run
+    below; `git diff --stat 572099d...HEAD -- src tests specs prompts` empty.
+  - Final run after the fixes: `verify.py all` README/AGENTS exit 0; app-readme 19/19,
+    app-agents 18/18; snippets 14/14 + 1/1; asserts 0 failed; `composer check` exit 0
+    (404 tests). README.md is now 10,797 bytes.
+- Merge risk: Low: docs plus a composer script flag; the worst case is a doc statement
+  that's wrong for an untestable driver (MySQL/Postgres/SQL Server), which is easy to
+  notice and fix, and `composer phpstan-baseline` was run with the new flag.
 
 ## Outcome
 
