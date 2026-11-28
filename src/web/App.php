@@ -78,7 +78,7 @@ class App {
      * Matches the request to a route, calls its handler and converts the result to a Response.
      *
      * @throws WebException If no route matches or the method is not allowed
-     * @throws UnexpectedValueException If the handler returned an unsupported type
+     * @throws UnexpectedValueException If the handler isn't callable or returned an unsupported type
      */
     protected static function dispatch(Request $request): Response {
 
@@ -94,6 +94,15 @@ class App {
             // otherwise assume it's a class and instantiate it
             $handler = new $handler();
 
+        }
+
+        if (!is_callable($handler)) {
+            throw new UnexpectedValueException(sprintf(
+                'Route handler for %s %s is not callable; expected a callable or the name of a class with an __invoke() method, got %s',
+                $request->getMethod(),
+                $request->getPath(),
+                get_debug_type($handler),
+            ));
         }
 
         // we pass the request in addition to the route arguments

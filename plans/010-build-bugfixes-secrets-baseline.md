@@ -246,7 +246,7 @@ baseline can go.
   ResponseTest+SPLTest 64 tests OK; `composer check` exit 0 (417 tests). Docs: AGENTS.md App
   section; Known limitations 418 line removed.
 
-### [ ] M4 — Remove the PHPStan baseline and fix quoteIdentifier docs
+### [x] M4 — Remove the PHPStan baseline and fix quoteIdentifier docs
 
 - **Approach:** Add the two behaviour tests (DebugTest stream resource; AppTest non-invokable
   class handler) and run them against the current code (stream passes; handler fails with
@@ -258,7 +258,14 @@ baseline can go.
 - **Deliverable:** `composer phpstan` reports no errors with no baseline.
 - **Verify:** `composer phpstan` `[OK] No errors`; `composer validate`; `composer check` exits 0;
   `rg -n 'phpstan-fix|phpstan-baseline' --glob '!plans/**' .` finds nothing.
-- **Outcome:**
+- **Outcome:** D10–D13 applied; `phpstan-baseline.neon` and `phpstan-fix.php` deleted; include and
+  both scripts removed; quoteIdentifier docblock now says MySQL backticks, `"identifier"` for
+  PostgreSQL/SQLite/SQL Server; CONTRIBUTING PHPStan section rewritten. Before the fixes the new
+  stream test passed (it guards the refactor) and the non-invokable handler test failed with
+  `TypeError: call_user_func(): Argument #1 ($callback) must be a valid callback`. After:
+  `composer validate` valid; `composer phpstan` `[OK] No errors`; `composer check` exit 0 (419
+  tests); the rg finds nothing; `rg -n 'phpstan-ignore' src` lists the same 3 lines;
+  `git diff master -- phpstan.neon` removes only the include and its comment.
 
 ## Deviations
 

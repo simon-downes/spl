@@ -53,9 +53,6 @@ parameters:
         - '#return type has no value type specified in iterable type array#'
 
 includes:
-    # Include baseline to ignore existing errors
-    - phpstan-baseline.neon
-    
     # Include deprecation rules extension
     - vendor/phpstan/phpstan-deprecation-rules/rules.neon
     

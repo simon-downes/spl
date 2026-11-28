@@ -561,9 +561,9 @@ class Connection {
      * Quotes an identifier (table or column name) for the current database.
      *
      * Uses appropriate quoting style based on database type:
-     * - MySQL/SQLite: `identifier`
-     * - PostgreSQL: "identifier"
-     * - SQL Server: [identifier]
+     * - MySQL: `identifier`
+     * - PostgreSQL, SQLite and SQL Server: "identifier" (the ANSI style; pdo_sqlsrv turns
+     *   QUOTED_IDENTIFIER on by default, so SQL Server accepts it)
      */
     public function quoteIdentifier(string $name): string {
 

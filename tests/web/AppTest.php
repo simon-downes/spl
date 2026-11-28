@@ -8,6 +8,7 @@ use JsonSerializable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use UnexpectedValueException;
 
 use spl\tests\web\fixtures\ShowUser;
@@ -394,6 +395,20 @@ final class AppTest extends TestCase {
         catch (UnexpectedValueException $e) {
             $this->assertStringContainsString('GET /x', $e->getMessage());
             $this->assertStringContainsString('int', $e->getMessage());
+            $this->assertTrue(Response::fromThrowable($e)->isServerError());
+        }
+    }
+
+    public function testNonInvokableClassHandlerThrows(): void {
+        TestableApp::add(['GET:/x' => stdClass::class]);
+
+        try {
+            TestableApp::dispatchRequest($this->request('GET', '/x'));
+            $this->fail('Expected UnexpectedValueException');
+        }
+        catch (UnexpectedValueException $e) {
+            $this->assertStringContainsString('GET /x', $e->getMessage());
+            $this->assertStringContainsString('not callable', $e->getMessage());
             $this->assertTrue(Response::fromThrowable($e)->isServerError());
         }
     }

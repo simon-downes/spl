@@ -39,15 +39,11 @@ PHPStan analyses `src/` at level 8 with the strict rules and deprecation rules e
 - `SPL_CLI` is treated as a runtime value
 - These strict rules are turned off: `booleansInConditions`, `disallowedEmpty`, `disallowedLooseComparison` and `disallowedShortTernary`
 
-`phpstan-baseline.neon` holds a few known errors in `src/`. Fix new errors rather than hiding them: don't add `@phpstan-ignore` comments, `ignoreErrors` entries or baseline entries.
+There's no baseline: `src/` analyses with 0 errors. Fix new errors rather than hiding them: don't add `@phpstan-ignore` comments, `ignoreErrors` entries or a baseline.
 
 ```bash
-composer phpstan            # analyse (0 errors expected)
-composer phpstan-baseline   # regenerate the baseline after fixing a baselined error
-composer phpstan-fix        # list the errors without the baseline (default 50)
+composer phpstan   # analyse (0 errors expected)
 ```
-
-`phpstan-fix` uses its own copy of the configuration, which lacks the `SPL_CLI` setting, so it also lists two false positives in `src/SPL.php`.
 
 ## Testing
 
