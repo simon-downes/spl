@@ -320,7 +320,7 @@ snippets with assertions, and cross-checks signatures against src/.
 ## Outcome
 
 PR: https://github.com/simon-downes/spl/pull/10
-CI: pending
+CI: none (no CI checks run on this repo)
 
 ## Follow-ups
 
