@@ -58,8 +58,9 @@ no escapes. Unquoted, ` #` starts a comment (`C=#fff` is kept). Values go into `
 - `init()` registers an exception handler (`SPL::error()`, exit 1), a shutdown handler for
   fatal errors (exit 255) and, in debug mode only, an error handler that throws
   `ErrorException` for warnings, notices and deprecations not suppressed with `@`.
-- `SPL::error()` logs the trace at `ERROR`, then shows a 500 error page (outside debug only
-  the class name, as `<title>`) or, in the CLI, writes the trace to STDERR.
+- `SPL::error()` logs the trace at `ERROR`, then shows a 500 error page (outside debug a
+  generic "Internal Server Error" page with nothing from the exception) or, in the CLI,
+  writes the trace to STDERR.
 
 ## File structure
 
@@ -172,6 +173,11 @@ getInfo(): array
 - No row: `getRow()` returns `[]`, `getOne()` `null`. `execute()` returns affected rows.
   `getAssoc()` keys rows by the first column, `getAssocMulti()` by the first two.
 - `getDSN()` and `getInfo()` include the password.
+- A URL that `parse_url()` rejects throws `Invalid database configuration: <url>` with the
+  password masked (`mysql://user:<password>@host/db`; without an `@`, everything after the
+  first `:` past `scheme://`). The URL parameters of `Connection::__construct()`,
+  `Str::parseURL()` and `Str::buildURL()`, and the `.env` value parsing in `Env`, are
+  `#[\SensitiveParameter]`, so trace arguments are redacted.
 
 ### Random and Str
 
@@ -289,7 +295,8 @@ handle(Request $request): void
   unnamed groups by position, or only the named groups (`(?<id>\d+)`) as named arguments.
 - Return a string (200 HTML), array or `JsonSerializable` (200 JSON), `Response`, or null
   (204); anything else is a 500. A 4xx `WebException` becomes that status with body
-  `<h1>message</h1>`; other exceptions go to `SPL::error()`.
+  `<h1>message</h1>`; one whose code isn't a known status (e.g. 418) becomes a 500 and, like
+  other exceptions, goes to `SPL::error()`.
 
 ### web\Request
 
@@ -436,5 +443,3 @@ php cli.php users:show 2; echo $?   # User not found, 1
 ## Known limitations
 
 - No `Allow` header on 405; a HEAD that fails with a 5xx gets the error page body.
-- A `WebException` with an unknown status code (e.g. 418) gives a 500.
-- The `Invalid database configuration: <url>` error includes the password.

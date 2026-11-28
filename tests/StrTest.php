@@ -4,6 +4,8 @@ namespace spl\tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionParameter;
+use SensitiveParameter;
 use spl\Str;
 
 final class StrTest extends TestCase {
@@ -193,6 +195,26 @@ final class StrTest extends TestCase {
 
         $this->assertIsArray($parts);
         $this->assertSame($url, Str::buildURL($parts, true));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function sensitiveParameterProvider(): array {
+        return [
+            'parseURL url'   => ['parseURL', 'url'],
+            'buildURL parts' => ['buildURL', 'parts'],
+        ];
+    }
+
+    /**
+     * Both receive a URL or its password, which PHP must redact in trace arguments.
+     */
+    #[DataProvider('sensitiveParameterProvider')]
+    public function testURLParametersAreSensitive(string $method, string $parameter): void {
+        $param = new ReflectionParameter([Str::class, $method], $parameter);
+
+        $this->assertCount(1, $param->getAttributes(SensitiveParameter::class));
     }
 
     public function testBuildURLMasksPasswordByDefault(): void {

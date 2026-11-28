@@ -50,7 +50,7 @@ if (!headers_sent()) {
 
 <head>
     <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
-    <title><?=$h($err['name'])?></title>
+    <title><?=SPL_DEBUG ? $h($err['name']) : 'Internal Server Error'?></title>
     <link rel="icon" href="/favicon.ico" type="image/vnd.microsoft.icon"/>
     <style type="text/css">
 
@@ -142,7 +142,7 @@ if (!headers_sent()) {
 <body>
 
 <div id="header" class="<?=SPL_DEBUG ? 'debug' : ''?>">
-    <h1><?=SPL_DEBUG ? $h($err['name']) : 'Internal Service Error'?></h1>
+    <h1><?=SPL_DEBUG ? $h($err['name']) : 'Internal Server Error'?></h1>
     <?php if (SPL_DEBUG) {?><p><?=$h($err['message'])?><?= $err['code'] ? ' (Code ' . $h($err['code']) . ')' : '' ?></p><?php } ?>
 </div>
 

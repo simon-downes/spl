@@ -85,7 +85,7 @@ The error is always logged with a stack trace (see Logging below).
 
 For CLI output, the stack trace is written to STDERR.
 
-For web output, a debug page is shown if `SPL_DEBUG` is `true`, otherwise a generic `500` error page is shown (the exception's class name is still in the page title).
+For web output, a debug page is shown if `SPL_DEBUG` is `true`, otherwise a generic `500 Internal Server Error` page is shown with nothing from the exception on it.
 
 Once `SPL::init()` has run, uncaught exceptions and fatal errors go through the same thing.
 
@@ -258,7 +258,7 @@ Set `DB_DSN` and use the `DB` facade; it connects on first use.
 - `pgsql://user:pass@localhost:5432/app`
 - `sqlite://localhost/var/app.db` - relative to the app root, and `var/` must exist (`sqlite:///abs/path.db` for absolute, `sqlite://localhost/:memory:` for in-memory)
 
-Don't log or echo `DB_DSN`: it has the password in it, and so does the error you get for a malformed one.
+Don't log or echo `DB_DSN`: it has the password in it. If the URL can't be parsed, the error shows it with the password masked (`mysql://user:<password>@localhost/app`), and PHP stack traces show the URL argument as redacted.
 
 ```php
 $users = DB::getAll('SELECT * FROM users WHERE status = ?', ['active']);

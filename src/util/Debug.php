@@ -246,8 +246,7 @@ class Debug {
 
         // Handle standard resources
         $type = get_resource_type($resource);
-        $item = (string) $resource;
-        $item = sprintf("resource(%s; %s)", substr($item, strpos($item, '#')), $type);
+        $item = sprintf("resource(#%d; %s)", get_resource_id($resource), $type);
 
         // Get additional info about the resource
         if ($type === 'stream') {
@@ -266,7 +265,8 @@ class Debug {
 
         $this->depth++;
 
-        $width = max(array_map('strlen', array_keys($meta))) + 1;
+        // the 0 keeps max() valid for an empty array
+        $width = max([0, ...array_map('strlen', array_keys($meta))]) + 1;
 
         $item = " {\n";
         foreach ($meta as $k => $v) {
@@ -338,6 +338,8 @@ class Debug {
      * Gets all properties from a class and its parent classes.
      *
      * Recursively collects properties from the entire inheritance chain.
+     *
+     * @param ReflectionClass<object> $class
      *
      * @return array<string, \ReflectionProperty>
      */

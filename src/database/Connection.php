@@ -76,10 +76,13 @@ class Connection {
      *   (or the working directory if undefined)
      * - sqlite://localhost/:memory: or sqlite:///:memory: - in-memory database
      *
+     * The URL is a #[\SensitiveParameter], so PHP redacts it in stack trace arguments, and the
+     * error for a URL that can't be parsed shows it with the password masked.
+     *
      * @throws RuntimeException If the URL is invalid, has no database (or no host for a
      *                          network driver), or the connection fails
      */
-    public function __construct(string $url) {
+    public function __construct(#[\SensitiveParameter] string $url) {
 
         $this->dsn = $this->makeDSN(($url));
 
@@ -103,13 +106,13 @@ class Connection {
      * @throws RuntimeException If the URL is invalid, the database name or (for a network
      *                          driver) the host is missing, or the database type is unknown
      */
-    protected function makeDSN(string $url): stdClass {
+    protected function makeDSN(#[\SensitiveParameter] string $url): stdClass {
 
         $parts = Str::parseURL($url);
 
         // no point continuing if it went wrong
         if (empty($parts)) {
-            throw new RuntimeException("Invalid database configuration: {$url}");
+            throw new RuntimeException('Invalid database configuration: ' . self::maskPassword($url));
         }
 
         $dsn = (object) [
@@ -182,6 +185,30 @@ class Connection {
         }
 
         return $dsn;
+
+    }
+
+    /**
+     * Replaces the password in a connection URL with '<password>', for error messages.
+     *
+     * Works on URLs that parse_url() rejects, so it scans the string instead of parsing it. The
+     * user information starts after a leading scheme:// or //, otherwise at the start. If the URL
+     * has an '@', the password runs from the first ':' in the user information to the last '@'
+     * (so an unencoded '@', '/' or '#' in it is still masked); without an '@' it runs from the
+     * first ':' to the end, which may also hide a port or path. No ':' before the last '@' means
+     * there is no password and the URL is returned unchanged.
+     */
+    private static function maskPassword(#[\SensitiveParameter] string $url): string {
+
+        $start = preg_match('#^(?:[a-z][a-z0-9+.\-]*:)?//#i', $url, $m) ? strlen($m[0]) : 0;
+        $at    = strrpos($url, '@');
+        $colon = strpos($url, ':', $start);
+
+        if ($colon === false || ($at !== false && $colon > $at)) {
+            return $url;
+        }
+
+        return substr($url, 0, $colon + 1) . '<password>' . ($at !== false ? substr($url, $at) : '');
 
     }
 
@@ -534,9 +561,9 @@ class Connection {
      * Quotes an identifier (table or column name) for the current database.
      *
      * Uses appropriate quoting style based on database type:
-     * - MySQL/SQLite: `identifier`
-     * - PostgreSQL: "identifier"
-     * - SQL Server: [identifier]
+     * - MySQL: `identifier`
+     * - PostgreSQL, SQLite and SQL Server: "identifier" (the ANSI style; pdo_sqlsrv turns
+     *   QUOTED_IDENTIFIER on by default, so SQL Server accepts it)
      */
     public function quoteIdentifier(string $name): string {
 

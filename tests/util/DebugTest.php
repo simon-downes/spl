@@ -49,4 +49,19 @@ final class DebugTest extends TestCase {
         $this->assertStringContainsString('count: int(3)', $output);
     }
 
+    public function testFormatsStreamResourceWithMetadata(): void {
+        $stream = fopen('php://memory', 'r');
+        $this->assertIsResource($stream);
+
+        try {
+            $output = (new Debug())->toString($stream);
+
+            $this->assertStringStartsWith(sprintf('resource(#%d; stream) {', (int) $stream), $output);
+            $this->assertMatchesRegularExpression('/Wrapper Type\s*: string\(3\) "PHP"/', $output);
+        }
+        finally {
+            fclose($stream);
+        }
+    }
+
 }

@@ -132,9 +132,11 @@ class Str {
      * host is left to its default and path is the absolute path, e.g. sqlite:///var/data/app.db.
      * Four or more slashes are not rewritten, so parse_url() rejects them and null is returned.
      *
+     * The URL is a #[\SensitiveParameter], so PHP redacts it in stack trace arguments.
+     *
      * @return array<string, mixed>|null URL components or null if parsing fails
      */
-    public static function parseURL(string $url, array $defaults = []): array|null {
+    public static function parseURL(#[\SensitiveParameter] string $url, array $defaults = []): array|null {
 
         // parse_url() rejects an empty authority, but scheme:/path parses to the same parts
         $url = (string) preg_replace('#^([a-z][a-z0-9+.\-]*):///(?!/)#i', '$1:/', $url);
@@ -176,8 +178,9 @@ class Str {
      *
      * By default, passwords are masked as '<password>' for security.
      * Set show_pw to true to include the actual password.
+     * The parts are a #[\SensitiveParameter], so PHP redacts them in stack trace arguments.
      */
-    public static function buildURL(array $parts, bool $show_pw = false): string {
+    public static function buildURL(#[\SensitiveParameter] array $parts, bool $show_pw = false): string {
 
         $parts = array_filter($parts, fn($v) => $v !== null && $v !== '');
 

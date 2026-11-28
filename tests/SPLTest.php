@@ -233,6 +233,22 @@ final class SPLTest extends TestCase {
         $this->assertSame('/path', $result['stdout']);
     }
 
+    public function testWebExceptionWithUnknownStatusIsReportedAsServerError(): void {
+        mkdir("{$this->root}/config");
+        file_put_contents(
+            "{$this->root}/config/routes.php",
+            "<?php\nreturn ['GET:/teapot' => fn() => throw new spl\\web\\WebException('spl-test-teapot', 418)];\n",
+        );
+
+        // fully qualified: the fixture's `use spl\SPL` would turn spl\web\App into spl\SPL\web\App
+        $result = $this->runFixture("SPL::init(__DIR__);\n\\spl\\web\\App::handle(new \\spl\\web\\Request('GET', 'localhost', '/teapot'));");
+
+        $this->assertSame(1, $result['exit'], $result['stderr']);
+        $this->assertStringContainsString('spl\\web\\WebException {', $result['stderr']);
+        $this->assertStringContainsString('spl-test-teapot', $result['stderr']);
+        $this->assertStringNotContainsString('is not a valid HTTP status code', $result['stderr']);
+    }
+
     public function testHandleErrorThrowsErrorException(): void {
         $level = error_reporting(E_ALL);
 

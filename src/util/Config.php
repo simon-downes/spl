@@ -26,7 +26,7 @@ class Config implements ArrayAccess {
     /**
      * Cache for frequently accessed values.
      *
-     * @var array<string, mixed>
+     * @var array<int|string, mixed>
      */
     protected array $cache = [];
 

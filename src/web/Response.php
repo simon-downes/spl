@@ -116,12 +116,18 @@ class Response {
      * Creates an appropriate response from an exception.
      *
      * Uses the exception's code as HTTP status if it's a WebException,
-     * otherwise defaults to 500 Internal Server Error.
+     * otherwise defaults to 500 Internal Server Error. A WebException whose code isn't a
+     * known status (see STATUSES) also gives a 500.
      * The exception message is HTML-escaped into the body.
      */
     public static function fromThrowable(Throwable $e): static {
 
         $code = $e instanceof WebException ? $e->getCode() : 500;
+
+        // a status we can't send would make the constructor throw
+        if (!isset(static::STATUSES[$code])) {
+            $code = 500;
+        }
 
         // TOOD: attempt to render a view
         $body = sprintf('<h1>%s</h1>', htmlspecialchars($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
