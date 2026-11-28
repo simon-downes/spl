@@ -1,6 +1,6 @@
 # 012 — PHPUnit 13 and raised dependency floors
 
-Status: reviewing
+Status: done
 Branch: build-it/012-phpunit13-dep-floors (base: master @ a289c64)
 Worktree: /workspace/.git/build-it-worktrees/012-phpunit13-dep-floors
 
@@ -168,6 +168,8 @@ forces, then the declared floors, the lowest-deps verification and the docs.
 - Exact `expectExceptionMessageIs()` on messages produced by PHP itself or by Twig (e.g.
   `Unknown named parameter`) couples those tests to upstream wording on PHP 8.5/8.6 or a
   future Twig; the CI matrix shows it now, and a later wording change would fail loudly.
+- The declared php-cs-fixer floor `^3.95` is effectively 3.95.5 alongside PHPUnit 13
+  (3.95.0–3.95.4 cap sebastian/diff at 8); harmless for a dev tool.
 - PHPUnit 13 requires PHP >= 8.4.1 while the library declares `php: ^8.4`; this only
   affects dev installs on 8.4.0.
 
@@ -183,8 +185,33 @@ forces, then the declared floors, the lowest-deps verification and the docs.
   - ℹ️ Risks: exact matching on PHP/Twig-produced messages may differ on 8.5/8.6. Kept as a
     Risk; the CI matrix checks it.
   No ❌, so no second pass.
+- Code review: `general` and `risk`, run by the orchestrator as two separate passes against
+  CODE-REVIEW.md (no reviewer subagent tool in this session), on `git diff a289c64...HEAD`
+  (12 files) with full checks green first. `risk` ran because composer.json's `require` is a
+  public constraint for consumers. One round; nothing to fix:
+  - general ℹ️ php-cs-fixer `^3.95`: 3.95.0–3.95.4 can't be installed with PHPUnit 13
+    (sebastian/diff 9), so the effective floor is 3.95.5. Rejected: D5 is the user's decision,
+    Composer resolves 3.95.5 and the lowest run passes; recorded under Risks.
+  - general ℹ️ ConnectionTest:227 and SPLRenderTest:55 have deterministic full messages and
+    could be tightened to `Is` by changing the expected strings. Rejected: D2 keeps each test's
+    expected value; changing them is beyond the migration.
+  - risk: consumers with Twig < 3.31.1 locked must update Twig to take this version of spl;
+    intended (security floor, D4), stated in the PR. No src/ change, no new input handling,
+    no other `require` change; `phpunit/phpunit` and the tools are `require-dev` only.
+  - Spec check: each MUST traced to M1/M2 evidence above; the CI MUST is checked by `pr.py ci`.
+- Merge risk: Low: no src/ changes; the only consumer-visible change is the Twig floor within
+  3.x, and test/tooling failures would show in CI rather than in users' apps.
 
 ## Outcome
+
+The suite runs on PHPUnit 13.4 (locked 13.4.8) with the 14 deprecated
+`expectExceptionMessage()` calls replaced (10 `Is`, 4 `IsOrContains`) and `phpunit.xml.dist`
+migrated by one attribute change; composer.json declares twig `^3.31.1`, phpstan `^2.3`,
+strict-rules `^2.1`; docs updated. Evidence: `composer check` (0 cs fixes, PHPStan `[OK] No
+errors`, `OK (421 tests, 1096 assertions)`), no PHPUnit or PHP deprecations with
+`--display-phpunit-deprecations --display-deprecations`, `composer validate --strict` and
+`composer audit` clean, and the lowest versions pass phpstan and the tests locally. Not
+verified locally: PHP 8.5/8.6 (CI only).
 
 PR: pending
 CI: pending
