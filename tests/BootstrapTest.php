@@ -11,7 +11,7 @@ final class BootstrapTest extends TestCase {
 
         $output = $this->runPhp("fclose(STDIN); require {$autoload}; echo var_export(SPL_CLI, true);");
 
-        $this->assertSame('true', $output);
+        self::assertSame('true', $output);
     }
 
     public function testCliIsNotDetectedUnderBuiltInServer(): void {
@@ -24,7 +24,7 @@ final class BootstrapTest extends TestCase {
         );
 
         try {
-            $this->assertSame('false cli-server', $this->requestFromServer($docroot));
+            self::assertSame('false cli-server', $this->requestFromServer($docroot));
         }
         finally {
             unlink("{$docroot}/index.php");
@@ -41,14 +41,14 @@ final class BootstrapTest extends TestCase {
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
         );
-        $this->assertIsResource($process, 'Could not start a PHP process');
+        self::assertIsResource($process, 'Could not start a PHP process');
 
         $stdout = (string) stream_get_contents($pipes[1]);
         $stderr = (string) stream_get_contents($pipes[2]);
         fclose($pipes[1]);
         fclose($pipes[2]);
 
-        $this->assertSame(0, proc_close($process), $stderr);
+        self::assertSame(0, proc_close($process), $stderr);
 
         return $stdout;
     }
@@ -62,7 +62,7 @@ final class BootstrapTest extends TestCase {
         // ask the OS for a free port, then release it for the server
         $probe = @stream_socket_server('tcp://127.0.0.1:0');
         if ($probe === false) {
-            $this->markTestSkipped('Cannot bind a local TCP port');
+            self::markTestSkipped('Cannot bind a local TCP port');
         }
         $port = (int) substr(strrchr((string) stream_socket_get_name($probe, false), ':') ?: ':0', 1);
         fclose($probe);
@@ -73,15 +73,19 @@ final class BootstrapTest extends TestCase {
             $pipes,
         );
         if (!is_resource($process)) {
-            $this->markTestSkipped('Cannot start the PHP built-in server');
+            self::markTestSkipped('Cannot start the PHP built-in server');
         }
 
         try {
             // wait up to 5 seconds for the server to accept connections
             $deadline = microtime(true) + 5;
-            while (($socket = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.2)) === false) {
+            while (true) {
+                $socket = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.2);
+                if ($socket !== false) {
+                    break;
+                }
                 if (microtime(true) > $deadline || !proc_get_status($process)['running']) {
-                    $this->markTestSkipped("The PHP built-in server did not start on port {$port}");
+                    self::markTestSkipped("The PHP built-in server did not start on port {$port}");
                 }
                 usleep(50_000);
             }
@@ -89,7 +93,7 @@ final class BootstrapTest extends TestCase {
 
             $context = stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true]]);
             $body = @file_get_contents("http://127.0.0.1:{$port}/", false, $context);
-            $this->assertIsString($body, 'No response from the PHP built-in server');
+            self::assertIsString($body, 'No response from the PHP built-in server');
 
             return $body;
         }

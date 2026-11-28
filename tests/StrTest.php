@@ -11,8 +11,8 @@ use spl\Str;
 final class StrTest extends TestCase {
 
     public function testSlugify(): void {
-        $this->assertSame('hello-world-this-is-a-test', Str::slugify('Hello World! This is a test'));
-        $this->assertSame('cafe-and-creme', Str::slugify('Café & Crème'));
+        self::assertSame('hello-world-this-is-a-test', Str::slugify('Hello World! This is a test'));
+        self::assertSame('cafe-and-creme', Str::slugify('Café & Crème'));
     }
 
     /**
@@ -30,12 +30,12 @@ final class StrTest extends TestCase {
 
     #[DataProvider('pluralProvider')]
     public function testPluralise(string $singular, string $plural): void {
-        $this->assertSame($plural, Str::pluralise($singular));
+        self::assertSame($plural, Str::pluralise($singular));
     }
 
     #[DataProvider('pluralProvider')]
     public function testSingularise(string $singular, string $plural): void {
-        $this->assertSame($singular, Str::singularise($plural));
+        self::assertSame($singular, Str::singularise($plural));
     }
 
     /**
@@ -58,7 +58,7 @@ final class StrTest extends TestCase {
 
     #[DataProvider('ordinalProvider')]
     public function testOrdinal(int $n, string $expected): void {
-        $this->assertSame($expected, Str::ordinal($n));
+        self::assertSame($expected, Str::ordinal($n));
     }
 
     /**
@@ -79,23 +79,23 @@ final class StrTest extends TestCase {
 
     #[DataProvider('uncamelProvider')]
     public function testUncamelise(string $input, string $expected): void {
-        $this->assertSame($expected, Str::uncamelise($input));
+        self::assertSame($expected, Str::uncamelise($input));
     }
 
     public function testXssCleanIsRemoved(): void {
-        $this->assertFalse(method_exists(Str::class, 'xssClean'));
+        self::assertFalse(method_exists(Str::class, 'xssClean'));
     }
 
     public function testStripControlChars(): void {
-        $this->assertSame("ab\tc\n", Str::stripControlChars("a\x00b\tc\x7F\n"));
+        self::assertSame("ab\tc\n", Str::stripControlChars("a\x00b\tc\x7F\n"));
     }
 
     public function testNormaliseLineEndings(): void {
-        $this->assertSame("a\nb\n\nc", Str::normaliseLineEndings("a\r\nb\r\r\r\nc"));
+        self::assertSame("a\nb\n\nc", Str::normaliseLineEndings("a\r\nb\r\r\r\nc"));
     }
 
     public function testParseURLReturnsAllComponents(): void {
-        $this->assertSame(
+        self::assertSame(
             [
                 'scheme' => 'https',
                 'host'   => 'example.com',
@@ -110,7 +110,7 @@ final class StrTest extends TestCase {
     }
 
     public function testParseURLFillsMissingPartsFromDefaults(): void {
-        $this->assertSame(
+        self::assertSame(
             [
                 'scheme' => 'mysql',
                 'host'   => 'db',
@@ -125,7 +125,7 @@ final class StrTest extends TestCase {
     }
 
     public function testParseURLReturnsNullForInvalidURL(): void {
-        $this->assertNull(Str::parseURL('http://:80'));
+        self::assertNull(Str::parseURL('http://:80'));
     }
 
     /**
@@ -146,34 +146,34 @@ final class StrTest extends TestCase {
     public function testParseURLDecodesCredentials(string $url, string $user, string $pass): void {
         $parts = Str::parseURL($url);
 
-        $this->assertIsArray($parts);
-        $this->assertSame($user, $parts['user']);
-        $this->assertSame($pass, $parts['pass']);
-        $this->assertSame('host', $parts['host']);
-        $this->assertSame('/db', $parts['path']);
+        self::assertIsArray($parts);
+        self::assertSame($user, $parts['user']);
+        self::assertSame($pass, $parts['pass']);
+        self::assertSame('host', $parts['host']);
+        self::assertSame('/db', $parts['path']);
     }
 
     public function testParseURLDecodesHostAndPathOnce(): void {
         $parts = Str::parseURL('pgsql://my%2Dhost/my%20db%2541');
 
-        $this->assertIsArray($parts);
-        $this->assertSame('my-host', $parts['host']);
+        self::assertIsArray($parts);
+        self::assertSame('my-host', $parts['host']);
         // %2541 is an encoded '%41' and must not be decoded a second time into 'A'
-        $this->assertSame('/my db%41', $parts['path']);
+        self::assertSame('/my db%41', $parts['path']);
     }
 
     public function testParseURLAcceptsEmptyAuthority(): void {
         $parts = Str::parseURL('sqlite:///var/data/app.db', ['host' => 'fallback']);
 
-        $this->assertIsArray($parts);
-        $this->assertSame('sqlite', $parts['scheme']);
-        $this->assertSame('fallback', $parts['host']);
-        $this->assertSame('/var/data/app.db', $parts['path']);
+        self::assertIsArray($parts);
+        self::assertSame('sqlite', $parts['scheme']);
+        self::assertSame('fallback', $parts['host']);
+        self::assertSame('/var/data/app.db', $parts['path']);
     }
 
     public function testParseURLRejectsFourSlashes(): void {
         // only exactly three slashes mean an empty authority; four must not turn 'abs' into the host
-        $this->assertNull(Str::parseURL('sqlite:////abs/path.db'));
+        self::assertNull(Str::parseURL('sqlite:////abs/path.db'));
     }
 
     /**
@@ -193,8 +193,8 @@ final class StrTest extends TestCase {
     public function testBuildURLRoundTripsParseURL(string $url): void {
         $parts = Str::parseURL($url);
 
-        $this->assertIsArray($parts);
-        $this->assertSame($url, Str::buildURL($parts, true));
+        self::assertIsArray($parts);
+        self::assertSame($url, Str::buildURL($parts, true));
     }
 
     /**
@@ -214,14 +214,14 @@ final class StrTest extends TestCase {
     public function testURLParametersAreSensitive(string $method, string $parameter): void {
         $param = new ReflectionParameter([Str::class, $method], $parameter);
 
-        $this->assertCount(1, $param->getAttributes(SensitiveParameter::class));
+        self::assertCount(1, $param->getAttributes(SensitiveParameter::class));
     }
 
     public function testBuildURLMasksPasswordByDefault(): void {
         $parts = Str::parseURL('mysql://user:p%2Fss@host/db');
 
-        $this->assertIsArray($parts);
-        $this->assertSame('mysql://user:<password>@host/db', Str::buildURL($parts));
+        self::assertIsArray($parts);
+        self::assertSame('mysql://user:<password>@host/db', Str::buildURL($parts));
     }
 
 }

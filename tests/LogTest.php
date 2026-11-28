@@ -16,7 +16,7 @@ final class LogTest extends TestCase {
 
     protected function setUp(): void {
         $dir = tempnam(sys_get_temp_dir(), 'spl-log-');
-        $this->assertIsString($dir);
+        self::assertIsString($dir);
         unlink($dir);
         mkdir($dir);
         $this->dir = $dir;
@@ -41,7 +41,7 @@ final class LogTest extends TestCase {
 
         Log::info("first\nsecond");
 
-        $this->assertSame(
+        self::assertSame(
             [SPL_REQUEST_ID . ' [INFO] first', SPL_REQUEST_ID . ' [INFO] second'],
             $this->readLines('env.log'),
         );
@@ -52,7 +52,7 @@ final class LogTest extends TestCase {
 
         Log::warning('to error_log');
 
-        $this->assertStringContainsString(SPL_REQUEST_ID . ' [WARNING] to error_log', $this->read('php.log'));
+        self::assertStringContainsString(SPL_REQUEST_ID . ' [WARNING] to error_log', $this->read('php.log'));
     }
 
     public function testSetFileOverridesAppLogFile(): void {
@@ -61,8 +61,8 @@ final class LogTest extends TestCase {
 
         Log::error('to set file');
 
-        $this->assertStringContainsString('[ERROR] to set file', $this->read('set.log'));
-        $this->assertFileDoesNotExist("{$this->dir}/env.log");
+        self::assertStringContainsString('[ERROR] to set file', $this->read('set.log'));
+        self::assertFileDoesNotExist("{$this->dir}/env.log");
     }
 
     public function testSetFileNullRestoresAppLogFile(): void {
@@ -72,7 +72,7 @@ final class LogTest extends TestCase {
 
         Log::info('back to env');
 
-        $this->assertStringContainsString('[INFO] back to env', $this->read('env.log'));
+        self::assertStringContainsString('[INFO] back to env', $this->read('env.log'));
     }
 
     public function testSetFilePhpUsesErrorLog(): void {
@@ -82,8 +82,8 @@ final class LogTest extends TestCase {
 
         Log::info('via php');
 
-        $this->assertStringContainsString('[INFO] via php', $this->read('php.log'));
-        $this->assertFileDoesNotExist("{$this->dir}/env.log");
+        self::assertStringContainsString('[INFO] via php', $this->read('php.log'));
+        self::assertFileDoesNotExist("{$this->dir}/env.log");
     }
 
     public function testExplicitFileOverridesSetFile(): void {
@@ -91,8 +91,8 @@ final class LogTest extends TestCase {
 
         Log::info('explicit', "{$this->dir}/explicit.log");
 
-        $this->assertStringContainsString('[INFO] explicit', $this->read('explicit.log'));
-        $this->assertFileDoesNotExist("{$this->dir}/set.log");
+        self::assertStringContainsString('[INFO] explicit', $this->read('explicit.log'));
+        self::assertFileDoesNotExist("{$this->dir}/set.log");
     }
 
     public function testCreatesMissingDirectory(): void {
@@ -100,31 +100,31 @@ final class LogTest extends TestCase {
 
         Log::info('nested');
 
-        $this->assertStringContainsString('[INFO] nested', $this->read('a/b/app.log'));
+        self::assertStringContainsString('[INFO] nested', $this->read('a/b/app.log'));
     }
 
     public function testUsesErrorLogReflectsDestinationAndLevel(): void {
-        $this->assertTrue(Log::usesErrorLog('ERROR'));
+        self::assertTrue(Log::usesErrorLog('ERROR'));
 
         Log::setFile('php');
-        $this->assertTrue(Log::usesErrorLog('error'));
+        self::assertTrue(Log::usesErrorLog('error'));
 
         Log::setFile("{$this->dir}/set.log");
-        $this->assertFalse(Log::usesErrorLog('ERROR'));
+        self::assertFalse(Log::usesErrorLog('ERROR'));
 
         Log::setFile(null);
         $_ENV['APP_LOG_FILE'] = "{$this->dir}/env.log";
-        $this->assertFalse(Log::usesErrorLog('ERROR'));
+        self::assertFalse(Log::usesErrorLog('ERROR'));
 
         unset($_ENV['APP_LOG_FILE']);
         $_ENV['APP_LOG_LEVEL'] = 'critical';
-        $this->assertFalse(Log::usesErrorLog('ERROR'));
-        $this->assertTrue(Log::usesErrorLog('CRITICAL'));
+        self::assertFalse(Log::usesErrorLog('ERROR'));
+        self::assertTrue(Log::usesErrorLog('CRITICAL'));
     }
 
     private function read(string $file): string {
         $content = file_get_contents("{$this->dir}/{$file}");
-        $this->assertIsString($content);
+        self::assertIsString($content);
         return $content;
     }
 

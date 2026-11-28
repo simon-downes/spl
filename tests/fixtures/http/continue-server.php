@@ -52,7 +52,7 @@ while ($parent === null || posix_getppid() === $parent) {
     // read the body
     $received = 0;
     while ($received < $length && !feof($conn)) {
-        $chunk = fread($conn, min(65536, $length - $received));
+        $chunk = fread($conn, max(1, min(65536, $length - $received)));
         if ($chunk === false) {
             break;
         }

@@ -37,7 +37,7 @@ final class DBTest extends TestCase {
         ksort($documented);
         ksort($expected);
 
-        $this->assertSame($expected, $documented);
+        self::assertSame($expected, $documented);
     }
 
     #[RunInSeparateProcess]
@@ -48,9 +48,9 @@ final class DBTest extends TestCase {
         DB::rawExec('CREATE TABLE flags (name TEXT, active INTEGER)');
         DB::execute('INSERT INTO flags (name, active) VALUES (?, ?)', ['on', true]);
 
-        $this->assertSame('1', DB::insertId());
-        $this->assertSame([['name' => 'on', 'active' => 1]], DB::getAll('SELECT * FROM flags'));
-        $this->assertSame('sqlite', DB::getInfo()['driver']);
+        self::assertSame('1', DB::insertId());
+        self::assertSame([['name' => 'on', 'active' => 1]], DB::getAll('SELECT * FROM flags'));
+        self::assertSame('sqlite', DB::getInfo()['driver']);
     }
 
 }

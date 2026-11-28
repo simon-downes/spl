@@ -53,10 +53,10 @@ final class SPLTest extends TestCase {
             ['APP_LOG_FILE' => 'logs/app.log'],
         );
 
-        $this->assertSame(0, $result['exit'], $result['stderr']);
-        $this->assertFileExists("{$this->root}/logs/app.log");
-        $this->assertStringContainsString("{$result['stdout']} [INFO] hello", $this->readLog('logs/app.log'));
-        $this->assertSame([], $this->listDir($this->cwd));
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertFileExists("{$this->root}/logs/app.log");
+        self::assertStringContainsString("{$result['stdout']} [INFO] hello", $this->readLog('logs/app.log'));
+        self::assertSame([], $this->listDir($this->cwd));
     }
 
     public function testAbsoluteLogFileIsUsedAsIs(): void {
@@ -64,8 +64,8 @@ final class SPLTest extends TestCase {
 
         $result = $this->runFixture('SPL::init(__DIR__); Log::info("hello");', ['APP_LOG_FILE' => $file]);
 
-        $this->assertSame(0, $result['exit'], $result['stderr']);
-        $this->assertStringContainsString('[INFO] hello', (string) file_get_contents($file));
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertStringContainsString('[INFO] hello', (string) file_get_contents($file));
     }
 
     /**
@@ -76,9 +76,9 @@ final class SPLTest extends TestCase {
     public function testWindowsAbsoluteLogFileIsNotResolvedAgainstRoot(string $file): void {
         $result = $this->runFixture('SPL::init(__DIR__); Log::info("hello");', ['APP_LOG_FILE' => $file]);
 
-        $this->assertSame(0, $result['exit'], $result['stderr']);
-        $this->assertSame(['.env', 'run.php'], $this->listDir($this->root));
-        $this->assertNotSame([], $this->listDir($this->cwd));
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertSame(['.env', 'run.php'], $this->listDir($this->root));
+        self::assertNotSame([], $this->listDir($this->cwd));
     }
 
     /**
@@ -95,21 +95,21 @@ final class SPLTest extends TestCase {
     public function testPhpLogFileUsesErrorLog(): void {
         $result = $this->runFixture('SPL::init(__DIR__); Log::info("hello");', ['APP_LOG_FILE' => 'php']);
 
-        $this->assertSame(0, $result['exit'], $result['stderr']);
-        $this->assertStringContainsString('[INFO] hello', $result['stderr']);
-        $this->assertFileDoesNotExist("{$this->root}/php");
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertStringContainsString('[INFO] hello', $result['stderr']);
+        self::assertFileDoesNotExist("{$this->root}/php");
     }
 
     public function testCliErrorWritesTraceToStderrWhenLoggingToFile(): void {
         $result = $this->runFixture(self::CAUGHT_ERROR, ['APP_LOG_FILE' => 'logs/app.log']);
 
-        $this->assertSame(1, $result['exit'], $result['stderr']);
-        $this->assertStringContainsString('RuntimeException {', $result['stderr']);
-        $this->assertSame(1, substr_count($result['stderr'], self::MESSAGE));
+        self::assertSame(1, $result['exit'], $result['stderr']);
+        self::assertStringContainsString('RuntimeException {', $result['stderr']);
+        self::assertSame(1, substr_count($result['stderr'], self::MESSAGE));
 
         $log = $this->readLog('logs/app.log');
-        $this->assertStringContainsString("{$result['stdout']} [ERROR] RuntimeException {", $log);
-        $this->assertSame(1, substr_count($log, self::MESSAGE));
+        self::assertStringContainsString("{$result['stdout']} [ERROR] RuntimeException {", $log);
+        self::assertSame(1, substr_count($log, self::MESSAGE));
     }
 
     /**
@@ -119,8 +119,8 @@ final class SPLTest extends TestCase {
     public function testCliErrorIsPrintedOnceWhenLogIsTheTerminal(array $env): void {
         $result = $this->runFixture(self::CAUGHT_ERROR, $env);
 
-        $this->assertSame(1, $result['exit'], $result['stderr']);
-        $this->assertSame(1, substr_count($result['stderr'], self::MESSAGE), $result['stderr']);
+        self::assertSame(1, $result['exit'], $result['stderr']);
+        self::assertSame(1, substr_count($result['stderr'], self::MESSAGE), $result['stderr']);
     }
 
     /**
@@ -138,9 +138,9 @@ final class SPLTest extends TestCase {
     public function testCliErrorIsPrintedWhenErrorLogIsAFile(): void {
         $result = $this->runFixture(self::CAUGHT_ERROR, [], ["error_log={$this->root}/php.log"]);
 
-        $this->assertSame(1, $result['exit'], $result['stderr']);
-        $this->assertSame(1, substr_count($result['stderr'], self::MESSAGE), $result['stderr']);
-        $this->assertStringContainsString(self::MESSAGE, $this->readLog('php.log'));
+        self::assertSame(1, $result['exit'], $result['stderr']);
+        self::assertSame(1, substr_count($result['stderr'], self::MESSAGE), $result['stderr']);
+        self::assertStringContainsString(self::MESSAGE, $this->readLog('php.log'));
     }
 
     public function testUncaughtExceptionAfterInitIsHandled(): void {
@@ -149,40 +149,40 @@ final class SPLTest extends TestCase {
             ['APP_LOG_FILE' => 'logs/app.log'],
         );
 
-        $this->assertSame(1, $result['exit'], $result['stderr']);
-        $this->assertSame(1, substr_count($result['stderr'], self::MESSAGE), $result['stderr']);
-        $this->assertStringNotContainsString('PHP Fatal error', $result['stderr']);
+        self::assertSame(1, $result['exit'], $result['stderr']);
+        self::assertSame(1, substr_count($result['stderr'], self::MESSAGE), $result['stderr']);
+        self::assertStringNotContainsString('PHP Fatal error', $result['stderr']);
 
         $log = $this->readLog('logs/app.log');
-        $this->assertStringContainsString("{$result['stdout']} [ERROR] RuntimeException {", $log);
-        $this->assertSame(1, substr_count($log, self::MESSAGE));
+        self::assertStringContainsString("{$result['stdout']} [ERROR] RuntimeException {", $log);
+        self::assertSame(1, substr_count($log, self::MESSAGE));
     }
 
     public function testDebugConvertsWarningsToExceptions(): void {
         $result = $this->runFixture('SPL::init(__DIR__); echo $undefined; echo "after";', ['APP_DEBUG' => 'true']);
 
-        $this->assertSame(1, $result['exit'], $result['stderr']);
-        $this->assertStringContainsString('ErrorException {', $result['stderr']);
-        $this->assertStringContainsString('WARNING', $result['stderr']);
-        $this->assertStringContainsString('Undefined variable $undefined', $result['stderr']);
-        $this->assertStringNotContainsString('after', $result['stdout']);
+        self::assertSame(1, $result['exit'], $result['stderr']);
+        self::assertStringContainsString('ErrorException {', $result['stderr']);
+        self::assertStringContainsString('WARNING', $result['stderr']);
+        self::assertStringContainsString('Undefined variable $undefined', $result['stderr']);
+        self::assertStringNotContainsString('after', $result['stdout']);
     }
 
     public function testDebugLeavesSuppressedWarningsAlone(): void {
         $result = $this->runFixture('SPL::init(__DIR__); echo @$undefined; echo "after";', ['APP_DEBUG' => 'true']);
 
-        $this->assertSame(0, $result['exit'], $result['stderr']);
-        $this->assertSame('after', $result['stdout']);
-        $this->assertSame('', $result['stderr']);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertSame('after', $result['stdout']);
+        self::assertSame('', $result['stderr']);
     }
 
     public function testNonDebugLeavesWarningsToPhp(): void {
         $result = $this->runFixture('SPL::init(__DIR__); echo $undefined; echo "after";', ['APP_DEBUG' => 'false']);
 
-        $this->assertSame(0, $result['exit'], $result['stderr']);
-        $this->assertSame('after', $result['stdout']);
-        $this->assertStringContainsString('PHP Warning:  Undefined variable $undefined', $result['stderr']);
-        $this->assertStringNotContainsString('ErrorException', $result['stderr']);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertSame('after', $result['stdout']);
+        self::assertStringContainsString('PHP Warning:  Undefined variable $undefined', $result['stderr']);
+        self::assertStringNotContainsString('ErrorException', $result['stderr']);
     }
 
     /**
@@ -193,15 +193,15 @@ final class SPLTest extends TestCase {
         $result = $this->runFixture("SPL::init(__DIR__);\necho SPL_REQUEST_ID;\n{$code}", $env + ['APP_LOG_FILE' => 'logs/app.log']);
 
         // PHP's own status for a fatal error
-        $this->assertSame(255, $result['exit'], $result['stderr']);
+        self::assertSame(255, $result['exit'], $result['stderr']);
 
-        $this->assertStringContainsString('ErrorException {', $result['stderr']);
-        $this->assertStringContainsString('"ERROR"', $result['stderr']);
-        $this->assertStringContainsString($message, $result['stderr']);
+        self::assertStringContainsString('ErrorException {', $result['stderr']);
+        self::assertStringContainsString('"ERROR"', $result['stderr']);
+        self::assertStringContainsString($message, $result['stderr']);
 
         $log = $this->readLog('logs/app.log');
-        $this->assertStringContainsString("{$result['stdout']} [ERROR] ErrorException {", $log);
-        $this->assertSame(1, substr_count($log, $message), $log);
+        self::assertStringContainsString("{$result['stdout']} [ERROR] ErrorException {", $log);
+        self::assertSame(1, substr_count($log, $message), $log);
     }
 
     /**
@@ -229,8 +229,8 @@ final class SPLTest extends TestCase {
 
         $result = $this->runFixture($code, ['APP_DEBUG' => 'true']);
 
-        $this->assertSame(0, $result['exit'], $result['stderr']);
-        $this->assertSame('/path', $result['stdout']);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertSame('/path', $result['stdout']);
     }
 
     public function testWebExceptionWithUnknownStatusIsReportedAsServerError(): void {
@@ -243,10 +243,10 @@ final class SPLTest extends TestCase {
         // fully qualified: the fixture's `use spl\SPL` would turn spl\web\App into spl\SPL\web\App
         $result = $this->runFixture("SPL::init(__DIR__);\n\\spl\\web\\App::handle(new \\spl\\web\\Request('GET', 'localhost', '/teapot'));");
 
-        $this->assertSame(1, $result['exit'], $result['stderr']);
-        $this->assertStringContainsString('spl\\web\\WebException {', $result['stderr']);
-        $this->assertStringContainsString('spl-test-teapot', $result['stderr']);
-        $this->assertStringNotContainsString('is not a valid HTTP status code', $result['stderr']);
+        self::assertSame(1, $result['exit'], $result['stderr']);
+        self::assertStringContainsString('spl\\web\\WebException {', $result['stderr']);
+        self::assertStringContainsString('spl-test-teapot', $result['stderr']);
+        self::assertStringNotContainsString('is not a valid HTTP status code', $result['stderr']);
     }
 
     public function testHandleErrorThrowsErrorException(): void {
@@ -254,13 +254,13 @@ final class SPLTest extends TestCase {
 
         try {
             SPL::handleError(E_WARNING, 'msg', 'f.php', 7);
-            $this->fail('No exception thrown');
+            self::fail('No exception thrown');
         }
         catch (ErrorException $e) {
-            $this->assertSame('msg', $e->getMessage());
-            $this->assertSame(E_WARNING, $e->getSeverity());
-            $this->assertSame('f.php', $e->getFile());
-            $this->assertSame(7, $e->getLine());
+            self::assertSame('msg', $e->getMessage());
+            self::assertSame(E_WARNING, $e->getSeverity());
+            self::assertSame('f.php', $e->getFile());
+            self::assertSame(7, $e->getLine());
         }
         finally {
             error_reporting($level);
@@ -271,7 +271,7 @@ final class SPLTest extends TestCase {
         $level = error_reporting(E_ALL & ~E_WARNING);
 
         try {
-            $this->assertFalse(SPL::handleError(E_WARNING, 'msg', 'f.php', 7));
+            self::assertFalse(SPL::handleError(E_WARNING, 'msg', 'f.php', 7));
         }
         finally {
             error_reporting($level);
@@ -288,10 +288,10 @@ final class SPLTest extends TestCase {
 
         $result = $this->runFixture(self::CAUGHT_ERROR, $env + ['APP_LOG_FILE' => 'app.log']);
 
-        $this->assertSame(1, $result['exit'], $result['stderr']);
-        $this->assertSame(1, substr_count($result['stderr'], self::MESSAGE), $result['stderr']);
-        $this->assertStringContainsString("{$failure} file_put_contents({$this->root}/app.log)", $result['stderr']);
-        $this->assertStringNotContainsString('PHP Fatal error', $result['stderr']);
+        self::assertSame(1, $result['exit'], $result['stderr']);
+        self::assertSame(1, substr_count($result['stderr'], self::MESSAGE), $result['stderr']);
+        self::assertStringContainsString("{$failure} file_put_contents({$this->root}/app.log)", $result['stderr']);
+        self::assertStringNotContainsString('PHP Fatal error', $result['stderr']);
     }
 
     /**
@@ -300,7 +300,7 @@ final class SPLTest extends TestCase {
     #[DataProvider('debugProvider')]
     public function testUncreatableLogDirectoryReportsTheRealCause(array $env, string $failure): void {
         if (posix_geteuid() === 0) {
-            $this->markTestSkipped('root can write to a read-only directory');
+            self::markTestSkipped('root can write to a read-only directory');
         }
 
         mkdir("{$this->root}/ro", 0555);
@@ -312,10 +312,10 @@ final class SPLTest extends TestCase {
             chmod("{$this->root}/ro", 0755);
         }
 
-        $this->assertSame(1, $result['exit'], $result['stderr']);
-        $this->assertSame(1, substr_count($result['stderr'], self::MESSAGE), $result['stderr']);
-        $this->assertStringContainsString("{$failure} Unable to create log directory {$this->root}/ro/sub: mkdir(): Permission denied", $result['stderr']);
-        $this->assertStringNotContainsString('No such file or directory', $result['stderr']);
+        self::assertSame(1, $result['exit'], $result['stderr']);
+        self::assertSame(1, substr_count($result['stderr'], self::MESSAGE), $result['stderr']);
+        self::assertStringContainsString("{$failure} Unable to create log directory {$this->root}/ro/sub: mkdir(): Permission denied", $result['stderr']);
+        self::assertStringNotContainsString('No such file or directory', $result['stderr']);
     }
 
     /**
@@ -334,9 +334,9 @@ final class SPLTest extends TestCase {
         // stderr fills its pipe before anything is written to stdout
         $result = $this->runFixture('fwrite(STDERR, str_repeat("e", 200000)); echo str_repeat("o", 200000);');
 
-        $this->assertSame(0, $result['exit']);
-        $this->assertSame(200000, strlen($result['stdout']));
-        $this->assertSame(200000, strlen($result['stderr']));
+        self::assertSame(0, $result['exit']);
+        self::assertSame(200000, strlen($result['stdout']));
+        self::assertSame(200000, strlen($result['stderr']));
     }
 
     public function testFixtureThatNeverFinishesFailsTheTest(): void {
@@ -344,12 +344,12 @@ final class SPLTest extends TestCase {
             $this->runFixture('echo "started"; while (true) { usleep(100000); }', timeout: 1);
         }
         catch (AssertionFailedError $e) {
-            $this->assertStringContainsString('Fixture did not finish within 1 s', $e->getMessage());
-            $this->assertStringContainsString('started', $e->getMessage());
+            self::assertStringContainsString('Fixture did not finish within 1 s', $e->getMessage());
+            self::assertStringContainsString('started', $e->getMessage());
             return;
         }
 
-        $this->fail('The fixture was not stopped');
+        self::fail('The fixture was not stopped');
     }
 
     /**
@@ -389,7 +389,7 @@ final class SPLTest extends TestCase {
         );
 
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $this->cwd, $process_env);
-        $this->assertIsResource($process);
+        self::assertIsResource($process);
 
         // read both pipes as data arrives, so a fixture blocked on a full stderr pipe can't deadlock
         // us while we wait for stdout, and give up at the deadline so a stuck fixture can't hang
@@ -411,7 +411,7 @@ final class SPLTest extends TestCase {
                     fclose($pipe);
                 }
                 proc_close($process);
-                $this->fail("Fixture did not finish within {$timeout} s\nstdout: {$output[1]}\nstderr: {$output[2]}");
+                self::fail("Fixture did not finish within {$timeout} s\nstdout: {$output[1]}\nstderr: {$output[2]}");
             }
 
             $read   = array_values($open);
@@ -419,7 +419,7 @@ final class SPLTest extends TestCase {
             $except = null;
 
             if (stream_select($read, $write, $except, (int) $remaining, (int) (fmod($remaining, 1) * 1_000_000)) === false) {
-                $this->fail('stream_select() failed while reading the fixture output');
+                self::fail('stream_select() failed while reading the fixture output');
             }
 
             foreach ($open as $fd => $pipe) {
@@ -440,7 +440,7 @@ final class SPLTest extends TestCase {
 
     private function readLog(string $path): string {
         $content = file_get_contents("{$this->root}/{$path}");
-        $this->assertIsString($content);
+        self::assertIsString($content);
         return $content;
     }
 
@@ -448,12 +448,12 @@ final class SPLTest extends TestCase {
      * @return list<string>
      */
     private function listDir(string $dir): array {
-        return array_values(array_diff((array) scandir($dir), ['.', '..']));
+        return array_values(array_diff(scandir($dir) ?: [], ['.', '..']));
     }
 
     private function makeTempDir(string $prefix): string {
         $dir = tempnam(sys_get_temp_dir(), $prefix);
-        $this->assertIsString($dir);
+        self::assertIsString($dir);
         unlink($dir);
         mkdir($dir);
         return $dir;

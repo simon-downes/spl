@@ -47,9 +47,9 @@ Codebase facts found during discovery:
   marking parameter $index as nullable is deprecated` for twig 3.0.5, 3.5.0 and 3.8.0, and renders
   for 3.9.0 through 3.16.0 (others at their lowest). This machine's php.ini uses
   `error_reporting = E_ALL & ~E_DEPRECATED`, which hides this locally.
-- `phpstan/phpstan-phpunit` 2.1.4 with `tests` added to `paths`: 605 errors. 543 are strict
+- `phpstan/phpstan-phpunit` 2.1.4 with `tests` added to `paths`: 604 errors. 527 are strict
   rules' "Dynamic call to static method PHPUnit\Framework\Assert::..." (`$this->assertSame()` etc.),
-  51 are "Call to an undefined method spl\web\Response::getBody()" and friends (the magic getters
+  66 are "Call to an undefined method spl\web\Response::getBody()" and friends (the magic getters
   in `Response::__call()`, `src/web/Response.php:190`), and 11 are one-off. None come from
   `rules.neon` rules.
 - `src/DB.php:24-43` documents its magic methods with `@method` tags.
@@ -88,8 +88,8 @@ Conventions: CONTRIBUTING.md and AGENTS.md; conventional commits.
 | D12 | Twig minimum | `^3.9` (lowest version whose debug render passes on 8.4); `composer update --lock` for the content-hash only | Keep `^3.0` | 3.8.0 and below throw on PHP 8.4 in debug mode (Context) | self |
 | D13 | PHPStan in `lowest` | Run `composer phpstan` there if it reports 0 errors after `--prefer-lowest`; otherwise leave it out and record why | Always; never | Checks SPL against the minimum Twig API when it's clean, without chasing PHPStan-version noise | self (rule from user's "decide") |
 | D14 | phpstan-phpunit | `^2.1` in require-dev; include `extension.neon` and `rules.neon` | extension only | `rules.neon` reports nothing of its own on this suite, so it costs nothing and guards future tests | self |
-| D15 | 543 "Dynamic call to static method" errors | Call PHPUnit's static assertions statically (`self::assertSame()`), applied and enforced by php-cs-fixer's `php_unit_test_case_static_method_calls` (`call_type: self`) in `.php-cs-fixer.dist.php` | Turning off strict rules' `dynamicCallOnStaticMethod` | Turning it off would drop the check for `src/` too and is a relaxation; the fixer rule makes `composer cs-fix` correct new tests | self |
-| D16 | 51 "undefined method Response::getBody()" errors | `@method` tags for the six magic getters on `spl\web\Response`'s class docblock (docblock only) | A PHPStan stub file; calling `__call()` in tests | Follows `src/DB.php:24-43`; the docs belong next to `__call()`; no behaviour change (reported as the one src/ change) | self |
+| D15 | 527 "Dynamic call to static method" errors | Call PHPUnit's static assertions statically (`self::assertSame()`), applied and enforced by php-cs-fixer's `php_unit_test_case_static_method_calls` (`call_type: self`) in `.php-cs-fixer.dist.php`, which needs `setRiskyAllowed(true)` (no risky rule set is enabled) | Turning off strict rules' `dynamicCallOnStaticMethod` | Turning it off would drop the check for `src/` too and is a relaxation; the fixer rule makes `composer cs-fix` correct new tests | self |
+| D16 | 66 "undefined method Response::getBody()" errors | `@method` tags for the six magic getters on `spl\web\Response`'s class docblock (docblock only) | A PHPStan stub file; calling `__call()` in tests | Follows `src/DB.php:24-43`; the docs belong next to `__call()`; no behaviour change (reported as the one src/ change) | self |
 | D17 | The 11 one-off test errors | Fix each in the test: restructure the `fsockopen` loop; `@return int` on the deliberately untyped CLI handler; readonly check through `ReflectionProperty::setValue()`; drop the always-true `assertInstanceOf`; read `Http::DEFAULTS` through `ReflectionClassConstant`; first-class callables in the multipart provider; `scandir() ?: []`; anonymous `Connection` subclass calls the parent constructor with an in-memory SQLite URL; `max(1, ...)` for `fread()`; a public getter on the anonymous class so its private property is read; fix the provider's key type | Ignores | Each keeps what the test checks (details in M2) | self |
 | D18 | Dependabot | `composer` and `github-actions` at `/`, `interval: monthly`; one group per ecosystem for `minor` and `patch` (majors get their own PRs); composer `versioning-strategy: increase-if-necessary`; commit prefixes `chore` + scope (composer) and `ci` (actions) | Weekly; `increase` (raises users' minimums on every minor); `lockfile-only` (never proposes majors) | A library should keep its minimums; majors need a deliberate review | user (monthly, grouping), self (rest) |
 | D19 | Where doc updates go | With the milestone that changes the behaviour | One docs milestone | No stale-docs window between commits | self |
@@ -200,7 +200,7 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
   actionlint v1.7.12 (built into /tmp, shellcheck integration on) exit 0 with no output;
   `composer validate --strict`, `composer audit` exit 0; `composer check` OK (420 tests).
 
-### [ ] M2 — PHPStan analyses tests/ with phpstan-phpunit
+### [x] M2 — PHPStan analyses tests/ with phpstan-phpunit
 
 - **Approach:** `composer require --dev phpstan/phpstan-phpunit:^2.1`; add `tests` to `paths` and
   both includes to `phpstan.neon`. Add `php_unit_test_case_static_method_calls` (`call_type:
@@ -215,7 +215,15 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
 - **Deliverable:** `composer phpstan` reports 0 errors over src/ and tests/.
 - **Verify:** `composer check` exits 0 with 420 tests; `git diff master -- src` is comment-only;
   `rg -n 'phpstan-ignore' src tests` has master's comments only.
-- **Outcome:**
+- **Outcome:** phpstan-phpunit 2.1.4 (`^2.1`) with `extension.neon` and `rules.neon`; `tests` in
+  `paths`. `composer cs-fix` with the new rule rewrote 17 test files to `self::` calls; the risky
+  fixer needed `setRiskyAllowed(true)` (recorded in D15). `@method` tags on `Response` (D16) and
+  the 11 one-off fixes (D17); the `HttpResponse` readonly check now gets the same `Error`
+  (`Cannot modify readonly property spl\HttpResponse::$body`) through `ReflectionProperty`.
+  `composer check`: cs 0, PHPStan `[OK] No errors` over src/ and tests/, 420 tests OK (1092
+  assertions: one fewer, the dropped always-true `assertInstanceOf`). `git diff master -- src`
+  adds only ` * ` docblock lines; `rg -n 'phpstan-ignore' src tests` shows master's 3 comments.
+  The lock adds only phpstan/phpstan-phpunit.
 
 ### [ ] M3 — Lowest-dependencies job verifies the declared minimums
 

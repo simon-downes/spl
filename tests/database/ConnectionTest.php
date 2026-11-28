@@ -46,22 +46,22 @@ final class ConnectionTest extends TestCase {
     }
 
     public function testExecuteReturnsAffectedRowsAndInsertId(): void {
-        $this->assertSame(1, $this->db->execute('INSERT INTO users (name, age) VALUES (?, ?)', ['Alice', 30]));
-        $this->assertSame('1', $this->db->insertId());
+        self::assertSame(1, $this->db->execute('INSERT INTO users (name, age) VALUES (?, ?)', ['Alice', 30]));
+        self::assertSame('1', $this->db->insertId());
 
         $this->db->execute('INSERT INTO users (name, age) VALUES (?, ?)', ['Bob', 25]);
 
-        $this->assertSame(2, $this->db->execute('UPDATE users SET age = age + 1'));
+        self::assertSame(2, $this->db->execute('UPDATE users SET age = age + 1'));
     }
 
     public function testGetRow(): void {
         $this->seed();
 
-        $this->assertSame(
+        self::assertSame(
             ['id' => 2, 'name' => 'Bob', 'age' => 25],
             $this->db->getRow('SELECT * FROM users WHERE name = ?', ['Bob']),
         );
-        $this->assertSame([], $this->db->getRow('SELECT * FROM users WHERE name = ?', ['Nobody']));
+        self::assertSame([], $this->db->getRow('SELECT * FROM users WHERE name = ?', ['Nobody']));
     }
 
     public function testGetRowWithNamedParameters(): void {
@@ -69,27 +69,27 @@ final class ConnectionTest extends TestCase {
 
         $row = $this->db->getRow('SELECT name FROM users WHERE age > :age', ['age' => 26]);
 
-        $this->assertSame(['name' => 'Alice'], $row);
+        self::assertSame(['name' => 'Alice'], $row);
     }
 
     public function testGetOne(): void {
         $this->seed();
 
-        $this->assertSame(2, $this->db->getOne('SELECT COUNT(*) FROM users'));
-        $this->assertSame('Alice', $this->db->getOne('SELECT name FROM users WHERE id = ?', [1]));
-        $this->assertNull($this->db->getOne('SELECT name FROM users WHERE id = ?', [99]));
+        self::assertSame(2, $this->db->getOne('SELECT COUNT(*) FROM users'));
+        self::assertSame('Alice', $this->db->getOne('SELECT name FROM users WHERE id = ?', [1]));
+        self::assertNull($this->db->getOne('SELECT name FROM users WHERE id = ?', [99]));
     }
 
     public function testGetCol(): void {
         $this->seed();
 
-        $this->assertSame(['Alice', 'Bob'], $this->db->getCol('SELECT name FROM users ORDER BY id'));
+        self::assertSame(['Alice', 'Bob'], $this->db->getCol('SELECT name FROM users ORDER BY id'));
     }
 
     public function testGetAll(): void {
         $this->seed();
 
-        $this->assertSame(
+        self::assertSame(
             [
                 ['id' => 1, 'name' => 'Alice'],
                 ['id' => 2, 'name' => 'Bob'],
@@ -99,41 +99,40 @@ final class ConnectionTest extends TestCase {
     }
 
     public function testCommitPersistsChanges(): void {
-        $this->assertTrue($this->db->begin());
-        $this->assertTrue($this->db->inTransaction());
+        self::assertTrue($this->db->begin());
+        self::assertTrue($this->db->inTransaction());
 
         $this->seed();
 
-        $this->assertTrue($this->db->commit());
-        $this->assertFalse($this->db->inTransaction());
-        $this->assertSame(2, $this->db->getOne('SELECT COUNT(*) FROM users'));
+        self::assertTrue($this->db->commit());
+        self::assertFalse($this->db->inTransaction());
+        self::assertSame(2, $this->db->getOne('SELECT COUNT(*) FROM users'));
     }
 
     public function testRollbackDiscardsChanges(): void {
         $this->db->begin();
         $this->seed();
 
-        $this->assertTrue($this->db->rollback());
-        $this->assertFalse($this->db->inTransaction());
-        $this->assertSame(0, $this->db->getOne('SELECT COUNT(*) FROM users'));
+        self::assertTrue($this->db->rollback());
+        self::assertFalse($this->db->inTransaction());
+        self::assertSame(0, $this->db->getOne('SELECT COUNT(*) FROM users'));
     }
 
     public function testReconnectOpensAFreshConnection(): void {
-        $this->assertSame(1, $this->db->getOne("SELECT COUNT(*) FROM sqlite_master WHERE name = 'users'"));
+        self::assertSame(1, $this->db->getOne("SELECT COUNT(*) FROM sqlite_master WHERE name = 'users'"));
 
         $this->db->reconnect();
 
         // a new in-memory database has no tables
-        $this->assertSame(0, $this->db->getOne('SELECT COUNT(*) FROM sqlite_master'));
+        self::assertSame(0, $this->db->getOne('SELECT COUNT(*) FROM sqlite_master'));
     }
 
     /**
      * Parses a URL with makeDSN() without opening a connection, so non-SQLite URLs can be checked.
      */
     private static function makeDSN(string $url): stdClass {
-        $parser = new class extends Connection {
-            public function __construct() {}
-
+        // the parent constructor opens an in-memory SQLite database; only makeDSN() is used
+        $parser = new class ('sqlite://localhost/:memory:') extends Connection {
             public function parse(string $url): stdClass {
                 return $this->makeDSN($url);
             }
@@ -145,13 +144,13 @@ final class ConnectionTest extends TestCase {
     public function testMakeDSNDecodesEncodedCredentials(): void {
         $dsn = self::makeDSN('mysql://u%40x:p%2Fs%23s@db.example.com/app');
 
-        $this->assertSame('mysql', $dsn->type);
-        $this->assertSame('u@x', $dsn->user);
-        $this->assertSame('p/s#s', $dsn->pass);
-        $this->assertSame('db.example.com', $dsn->host);
-        $this->assertSame(3306, $dsn->port);
-        $this->assertSame('app', $dsn->db);
-        $this->assertSame('mysql:host=db.example.com;port=3306;dbname=app;charset=utf8mb4', $dsn->pdo);
+        self::assertSame('mysql', $dsn->type);
+        self::assertSame('u@x', $dsn->user);
+        self::assertSame('p/s#s', $dsn->pass);
+        self::assertSame('db.example.com', $dsn->host);
+        self::assertSame(3306, $dsn->port);
+        self::assertSame('app', $dsn->db);
+        self::assertSame('mysql:host=db.example.com;port=3306;dbname=app;charset=utf8mb4', $dsn->pdo);
     }
 
     /**
@@ -159,7 +158,7 @@ final class ConnectionTest extends TestCase {
      */
     private function tempFile(): string {
         $file = tempnam(sys_get_temp_dir(), 'spl-db-');
-        $this->assertIsString($file);
+        self::assertIsString($file);
         $this->cleanup[] = $file;
 
         return $file;
@@ -173,9 +172,9 @@ final class ConnectionTest extends TestCase {
         $db->rawExec('CREATE TABLE t (v TEXT)');
         $db->execute('INSERT INTO t (v) VALUES (?)', ['stored']);
 
-        $this->assertSame('sqlite:' . $file, $db->getDSN()->pdo);
-        $this->assertSame($file, $db->getDSN()->db);
-        $this->assertSame('stored', (new Connection('sqlite://' . $file))->getOne('SELECT v FROM t'));
+        self::assertSame('sqlite:' . $file, $db->getDSN()->pdo);
+        self::assertSame($file, $db->getDSN()->db);
+        self::assertSame('stored', (new Connection('sqlite://' . $file))->getOne('SELECT v FROM t'));
     }
 
     public function testDecodesSqlitePath(): void {
@@ -187,7 +186,7 @@ final class ConnectionTest extends TestCase {
         $db = new Connection('sqlite://' . $dir . '/my%20db.db');
         $db->rawExec('CREATE TABLE t (v TEXT)');
 
-        $this->assertFileExists($dir . '/my db.db');
+        self::assertFileExists($dir . '/my db.db');
     }
 
     /**
@@ -202,7 +201,7 @@ final class ConnectionTest extends TestCase {
 
     #[DataProvider('memoryURLProvider')]
     public function testMemoryDatabaseForms(string $url): void {
-        $this->assertSame('sqlite::memory:', (new Connection($url))->getDSN()->pdo);
+        self::assertSame('sqlite::memory:', (new Connection($url))->getDSN()->pdo);
     }
 
     /**
@@ -251,10 +250,10 @@ final class ConnectionTest extends TestCase {
     public function testInvalidURLErrorMasksPassword(string $url, string $shown): void {
         try {
             new Connection($url);
-            $this->fail('Expected RuntimeException');
+            self::fail('Expected RuntimeException');
         }
         catch (RuntimeException $e) {
-            $this->assertSame("Invalid database configuration: {$shown}", $e->getMessage());
+            self::assertSame("Invalid database configuration: {$shown}", $e->getMessage());
         }
     }
 
@@ -267,7 +266,7 @@ final class ConnectionTest extends TestCase {
 
         try {
             new Connection('mysql://user:p/ss@host/db');
-            $this->fail('Expected RuntimeException');
+            self::fail('Expected RuntimeException');
         }
         catch (RuntimeException $e) {
             $frames = [];
@@ -277,12 +276,12 @@ final class ConnectionTest extends TestCase {
                 }
             }
 
-            $this->assertSame(['makeDSN', '__construct'], array_keys($frames));
+            self::assertSame(['makeDSN', '__construct'], array_keys($frames));
             foreach ($frames as $args) {
-                $this->assertInstanceOf(SensitiveParameterValue::class, $args[0] ?? null);
+                self::assertInstanceOf(SensitiveParameterValue::class, $args[0] ?? null);
             }
-            $this->assertStringNotContainsString('p/ss', $e->getTraceAsString());
-            $this->assertStringNotContainsString('user:p', $e->getTraceAsString());
+            self::assertStringNotContainsString('p/ss', $e->getTraceAsString());
+            self::assertStringNotContainsString('user:p', $e->getTraceAsString());
         }
     }
 
@@ -311,7 +310,7 @@ final class ConnectionTest extends TestCase {
         // a directory that doesn't exist, so a prefixed path fails instead of creating a file
         define('SPL_ROOT', sys_get_temp_dir() . '/spl-missing-root-' . bin2hex(random_bytes(4)));
 
-        $this->assertSame('sqlite::memory:', (new Connection('sqlite://localhost/:memory:'))->getDSN()->pdo);
+        self::assertSame('sqlite::memory:', (new Connection('sqlite://localhost/:memory:'))->getDSN()->pdo);
     }
 
     #[RunInSeparateProcess]
@@ -319,7 +318,7 @@ final class ConnectionTest extends TestCase {
         define('SPL_ROOT', sys_get_temp_dir() . '/spl-missing-root-' . bin2hex(random_bytes(4)));
         $file = $this->tempFile();
 
-        $this->assertSame('sqlite:' . $file, (new Connection('sqlite://' . $file))->getDSN()->pdo);
+        self::assertSame('sqlite:' . $file, (new Connection('sqlite://' . $file))->getDSN()->pdo);
     }
 
     /**
@@ -339,14 +338,14 @@ final class ConnectionTest extends TestCase {
         $root = sys_get_temp_dir() . '/spl-missing-root-' . bin2hex(random_bytes(4));
         define('SPL_ROOT', $root);
 
-        $this->assertSame('sqlite:' . $root . $suffix, self::makeDSN($url)->pdo);
+        self::assertSame('sqlite:' . $root . $suffix, self::makeDSN($url)->pdo);
     }
 
     #[RunInSeparateProcess]
     public function testHostlessAbsoluteSqlitePathIsNotPrefixedWithRoot(): void {
         define('SPL_ROOT', sys_get_temp_dir() . '/spl-missing-root-' . bin2hex(random_bytes(4)));
 
-        $this->assertSame('sqlite:/var/data/app.db', self::makeDSN('sqlite:/var/data/app.db')->pdo);
+        self::assertSame('sqlite:/var/data/app.db', self::makeDSN('sqlite:/var/data/app.db')->pdo);
     }
 
     #[RunInSeparateProcess]
@@ -360,9 +359,9 @@ final class ConnectionTest extends TestCase {
         $db = new Connection('sqlite://localhost/rel.db');
         $db->rawExec('CREATE TABLE t (v TEXT)');
 
-        $this->assertSame('sqlite:' . $root . '/rel.db', $db->getDSN()->pdo);
-        $this->assertSame('rel.db', $db->getDSN()->db);
-        $this->assertFileExists($root . '/rel.db');
+        self::assertSame('sqlite:' . $root . '/rel.db', $db->getDSN()->pdo);
+        self::assertSame('rel.db', $db->getDSN()->db);
+        self::assertFileExists($root . '/rel.db');
     }
 
     /**
@@ -381,7 +380,7 @@ final class ConnectionTest extends TestCase {
 
     #[DataProvider('bindTypeProvider')]
     public function testBindsParameterTypes(mixed $value, string $type): void {
-        $this->assertSame($type, $this->db->getOne('SELECT typeof(?)', [$value]));
+        self::assertSame($type, $this->db->getOne('SELECT typeof(?)', [$value]));
     }
 
     public function testBindsBoolValues(): void {
@@ -389,8 +388,8 @@ final class ConnectionTest extends TestCase {
         $this->db->execute('INSERT INTO flags (name, active) VALUES (?, ?)', ['off', false]);
         $this->db->execute('INSERT INTO flags (name, active) VALUES (?, ?)', ['on', true]);
 
-        $this->assertSame(['off' => 0, 'on' => 1], $this->db->getAssoc('SELECT name, active FROM flags ORDER BY name'));
-        $this->assertSame('off', $this->db->getOne('SELECT name FROM flags WHERE active = :flag', ['flag' => false]));
+        self::assertSame(['off' => 0, 'on' => 1], $this->db->getAssoc('SELECT name, active FROM flags ORDER BY name'));
+        self::assertSame('off', $this->db->getOne('SELECT name FROM flags WHERE active = :flag', ['flag' => false]));
     }
 
     public function testGetInfoForSqlite(): void {
@@ -399,11 +398,11 @@ final class ConnectionTest extends TestCase {
         $info = $this->db->getInfo();
         $version = (new PDO('sqlite::memory:'))->getAttribute(PDO::ATTR_SERVER_VERSION);
 
-        $this->assertSame('sqlite', $info['driver']);
-        $this->assertSame($version, $info['server']);
-        $this->assertSame($version, $info['client']);
-        $this->assertSame('sqlite::memory:', $info['dsn']->pdo);
-        $this->assertSame(3, $info['stats']->query_count);
+        self::assertSame('sqlite', $info['driver']);
+        self::assertSame($version, $info['server']);
+        self::assertSame($version, $info['client']);
+        self::assertSame('sqlite::memory:', $info['dsn']->pdo);
+        self::assertSame(3, $info['stats']->query_count);
     }
 
     public function testGetInfoAppendsServerInfoForOtherDrivers(): void {
@@ -425,7 +424,7 @@ final class ConnectionTest extends TestCase {
 
         $version = (new PDO('sqlite::memory:'))->getAttribute(PDO::ATTR_SERVER_VERSION);
 
-        $this->assertSame("{$version}: Uptime: 42", $db->getInfo()['server']);
+        self::assertSame("{$version}: Uptime: 42", $db->getInfo()['server']);
     }
 
 }

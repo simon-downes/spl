@@ -39,7 +39,7 @@ final class CLITest extends TestCase {
      */
     private function stream(string $contents = '') {
         $stream = fopen('php://memory', 'r+');
-        $this->assertIsResource($stream);
+        self::assertIsResource($stream);
         fwrite($stream, $contents);
         rewind($stream);
 
@@ -52,7 +52,7 @@ final class CLITest extends TestCase {
     private function commandsFile(string $body, string $directory = ''): string {
         if ($directory === '') {
             $file = tempnam(sys_get_temp_dir(), 'spl-cli-');
-            $this->assertIsString($file);
+            self::assertIsString($file);
         }
         else {
             $file = "{$directory}/commands.php";
@@ -96,7 +96,7 @@ final class CLITest extends TestCase {
      */
     private function runHandle(string $body, array $args): array {
         $root = tempnam(sys_get_temp_dir(), 'spl-cli-');
-        $this->assertIsString($root);
+        self::assertIsString($root);
         unlink($root);
         mkdir("{$root}/config", 0o700, true);
         array_push($this->paths, $root, "{$root}/config");
@@ -112,7 +112,7 @@ final class CLITest extends TestCase {
         ));
 
         $process = proc_open([PHP_BINARY, $script, ...$args], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['NO_COLOR' => '1'] + getenv());
-        $this->assertIsResource($process);
+        self::assertIsResource($process);
         fclose($pipes[0]);
         $stdout = (string) stream_get_contents($pipes[1]);
         $stderr = (string) stream_get_contents($pipes[2]);
@@ -140,15 +140,15 @@ final class CLITest extends TestCase {
         $process = @proc_open([PHP_BINARY, '-r', $code], [0 => ['pipe', 'r'], 1 => ['pty'], 2 => ['pipe', 'w']], $pipes, null, $env);
 
         if ($process === false) {
-            $this->markTestSkipped('Cannot run a child process on a pty: ' . (error_get_last()['message'] ?? 'proc_open() failed'));
+            self::markTestSkipped('Cannot run a child process on a pty: ' . (error_get_last()['message'] ?? 'proc_open() failed'));
         }
 
         fclose($pipes[0]);
         $output = stream_get_contents($pipes[2]);
         fclose($pipes[2]);
         fclose($pipes[1]);
-        $this->assertSame(0, proc_close($process));
-        $this->assertIsString($output);
+        self::assertSame(0, proc_close($process));
+        self::assertIsString($output);
 
         return $output;
     }
@@ -169,14 +169,14 @@ final class CLITest extends TestCase {
         CLIHarness::setStreams($this->stream("red\n"));
         $this->expectOutputString("Pick\n  [r] Red\n  [red] Crimson\nEnter choice [r]: ");
 
-        $this->assertSame('red', CLIHarness::select('Pick', ['r' => 'Red', 'red' => 'Crimson'], 'r'));
+        self::assertSame('red', CLIHarness::select('Pick', ['r' => 'Red', 'red' => 'Crimson'], 'r'));
     }
 
     public function testPromptShowsDefaultLiterally(): void {
         CLIHarness::setStreams($this->stream("\n"));
         $this->expectOutputString('Style [bold]: ');
 
-        $this->assertSame('bold', CLIHarness::prompt('Style', 'bold'));
+        self::assertSame('bold', CLIHarness::prompt('Style', 'bold'));
     }
 
     public static function promptAtEndOfInputProvider(): array {
@@ -192,14 +192,14 @@ final class CLITest extends TestCase {
         CLIHarness::setStreams($this->stream());
         $this->expectOutputString($output);
 
-        $this->assertSame($expected, CLIHarness::prompt($prompt, $default));
+        self::assertSame($expected, CLIHarness::prompt($prompt, $default));
     }
 
     public function testPromptReadsLastLineWithoutNewline(): void {
         CLIHarness::setStreams($this->stream(' alice '));
         $this->expectOutputString('Name: ');
 
-        $this->assertSame('alice', CLIHarness::prompt('Name'));
+        self::assertSame('alice', CLIHarness::prompt('Name'));
     }
 
     public static function confirmAtEndOfInputProvider(): array {
@@ -214,14 +214,14 @@ final class CLITest extends TestCase {
         CLIHarness::setStreams($this->stream());
         $this->expectOutputString($output);
 
-        $this->assertSame($default, CLIHarness::confirm('Ok?', $default));
+        self::assertSame($default, CLIHarness::confirm('Ok?', $default));
     }
 
     public function testConfirmReadsAnswer(): void {
         CLIHarness::setStreams($this->stream("Yes\n"));
         $this->expectOutputString('Ok? (y/N): ');
 
-        $this->assertTrue(CLIHarness::confirm('Ok?', false));
+        self::assertTrue(CLIHarness::confirm('Ok?', false));
     }
 
     public function testSelectReturnsDefaultAtEndOfInputAfterInvalidChoice(): void {
@@ -232,7 +232,7 @@ final class CLITest extends TestCase {
             . "Enter choice [g]: \n",
         );
 
-        $this->assertSame('g', CLIHarness::select('Colour', ['r' => 'Red', 'g' => 'Green'], 'g'));
+        self::assertSame('g', CLIHarness::select('Colour', ['r' => 'Red', 'g' => 'Green'], 'g'));
     }
 
     public function testSelectThrowsAtEndOfInputWithoutDefault(): void {
@@ -242,16 +242,16 @@ final class CLITest extends TestCase {
 
         try {
             CLIHarness::select('Colour', ['r' => 'Red', 'g' => 'Green']);
-            $this->fail('Expected select() to throw at end of input');
+            self::fail('Expected select() to throw at end of input');
         }
         catch (RuntimeException $e) {
-            $this->assertSame('Unexpected end of input', $e->getMessage());
+            self::assertSame('Unexpected end of input', $e->getMessage());
         }
         finally {
             $output = ob_get_clean();
         }
 
-        $this->assertSame(
+        self::assertSame(
             "Colour\n  [r] Red\n  [g] Green\n"
             . "Enter choice: Invalid choice. Please try again.\n"
             . "Enter choice: \n",
@@ -283,7 +283,7 @@ final class CLITest extends TestCase {
             . "  zeta        Last one\n",
         );
 
-        $this->assertSame([0, ''], $this->dispatch($file, $argv));
+        self::assertSame([0, ''], $this->dispatch($file, $argv));
     }
 
     public static function userHelpArgsProvider(): array {
@@ -303,7 +303,7 @@ final class CLITest extends TestCase {
             PHP);
         $this->expectOutputString('custom help');
 
-        $this->assertSame([7, ''], $this->dispatch($file, $argv));
+        self::assertSame([7, ''], $this->dispatch($file, $argv));
     }
 
     public function testDispatchPassesOptionsAndRemainingArgumentsAndReturnsExitCode(): void {
@@ -312,7 +312,7 @@ final class CLITest extends TestCase {
             PHP);
         $this->expectOutputString('[{"v":true,"x":"1"},["a","b"]]');
 
-        $this->assertSame([3, ''], $this->dispatch($file, ['cli', '-v', 'run', 'a', '--x=1', 'b']));
+        self::assertSame([3, ''], $this->dispatch($file, ['cli', '-v', 'run', 'a', '--x=1', 'b']));
     }
 
     public function testNullExitCodeBecomesZero(): void {
@@ -320,13 +320,18 @@ final class CLITest extends TestCase {
             'quiet' => ['description' => 'Quiet', 'handler' => fn(array $options, array $args): ?int => null, 'aliases' => ['q']],
             PHP);
 
-        $this->assertSame([0, ''], $this->dispatch($file, ['cli', 'quiet']));
+        self::assertSame([0, ''], $this->dispatch($file, ['cli', 'quiet']));
     }
 
     public static function typedHandler(array $options, array $args): int {
         return 8;
     }
 
+    /**
+     * No native return type on purpose: only an int or ?int return type sets the exit code.
+     *
+     * @return int
+     */
     public static function untypedHandler(array $options, array $args) {
         return 8;
     }
@@ -360,7 +365,7 @@ final class CLITest extends TestCase {
     public function testExitCodeHonouredOnlyForIntReturnType(string $handler, int $code): void {
         $file = $this->commandsFile("'run' => ['description' => 'Run', 'handler' => {$handler}],");
 
-        $this->assertSame([$code, ''], $this->dispatch($file, ['cli', 'run']));
+        self::assertSame([$code, ''], $this->dispatch($file, ['cli', 'run']));
     }
 
     public static function invalidExitCodeProvider(): array {
@@ -385,7 +390,7 @@ final class CLITest extends TestCase {
         $file = $this->commandsFile("'ok' => ['description' => 'Ok', 'handler' => fn() => null],");
         $this->expectOutputString('');
 
-        $this->assertSame(
+        self::assertSame(
             [1, "Error: Unknown command '[red]'\nRun 'help' to see available commands.\n"],
             $this->dispatch($file, ['cli', '[red]']),
         );
@@ -408,7 +413,7 @@ final class CLITest extends TestCase {
         $file = $this->commandsFile("'ok' => ['description' => 'Ok', 'handler' => fn() => null],");
         $this->expectOutputString('');
 
-        $this->assertSame([1, $stderr], $this->dispatch($file, ['cli', 'nope'], $terminals));
+        self::assertSame([1, $stderr], $this->dispatch($file, ['cli', 'nope'], $terminals));
     }
 
     public function testHelpHighlightsNamesOnColourTerminal(): void {
@@ -419,7 +424,7 @@ final class CLITest extends TestCase {
             . "  \033[32mhelp\033[0m  List available commands\n",
         );
 
-        $this->assertSame([0, ''], $this->dispatch($file, ['cli'], ['stdout']));
+        self::assertSame([0, ''], $this->dispatch($file, ['cli'], ['stdout']));
     }
 
     public function testSelectHighlightsDefaultOnColourTerminal(): void {
@@ -430,7 +435,7 @@ final class CLITest extends TestCase {
             . "Enter choice [\033[96mred\033[0m]: ",
         );
 
-        $this->assertSame('red', CLIHarness::select('[bold]Pick[reset]', ['r' => 'Red', 'red' => '[red]Crimson[reset]'], 'red'));
+        self::assertSame('red', CLIHarness::select('[bold]Pick[reset]', ['r' => 'Red', 'red' => '[red]Crimson[reset]'], 'red'));
     }
 
     public function testPromptHighlightsDefaultOnColourTerminal(): void {
@@ -438,7 +443,7 @@ final class CLITest extends TestCase {
         CLIHarness::$terminals = [STDOUT];
         $this->expectOutputString("Style [\033[96mbold\033[0m]: ");
 
-        $this->assertSame('bold', CLIHarness::prompt('Style', 'bold'));
+        self::assertSame('bold', CLIHarness::prompt('Style', 'bold'));
     }
 
     public static function invalidEntryProvider(): array {
@@ -476,7 +481,7 @@ final class CLITest extends TestCase {
 
     public function testCommandsFileMustReturnArray(): void {
         $file = tempnam(sys_get_temp_dir(), 'spl-cli-');
-        $this->assertIsString($file);
+        self::assertIsString($file);
         $this->paths[] = $file;
         file_put_contents($file, "<?php return 'nope';\n");
 
@@ -507,13 +512,13 @@ final class CLITest extends TestCase {
             'print' => ['description' => 'Print', 'handler' => fn(array $options, array $args) => print("hi\n")],
             PHP, $args);
 
-        $this->assertSame([$code, $stdout, $stderr], $result);
+        self::assertSame([$code, $stdout, $stderr], $result);
     }
 
     public function testTerminalOutputReplacesOnlyKnownTokens(): void {
         $output = $this->runOnTerminal("spl\\CLI::println('[bold]a[reset] [r] [x_y] [Hi]')");
 
-        $this->assertSame("\033[1ma\033[0m [r] [x_y] [Hi]\n", $output);
+        self::assertSame("\033[1ma\033[0m [r] [x_y] [Hi]\n", $output);
     }
 
     public static function noColorProvider(): array {
@@ -529,7 +534,7 @@ final class CLITest extends TestCase {
     public function testNoColorDisablesColoursOnTerminal(string $value, string $expected): void {
         $output = $this->runOnTerminal("spl\\CLI::println('[red]x[reset]')", ['NO_COLOR' => $value]);
 
-        $this->assertSame($expected, $output);
+        self::assertSame($expected, $output);
     }
 
 }

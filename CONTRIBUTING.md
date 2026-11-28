@@ -36,6 +36,7 @@ PHP-CS-Fixer checks `src/` and `tests/`. The configuration is in `.php-cs-fixer.
 - Opening braces on the same line for classes, functions and control structures
 - `else`/`catch` on the next line
 - Blank lines allowed
+- PHPUnit assertions called statically: `self::assertSame()`, not `$this->assertSame()` (the only risky fixer enabled)
 
 ```bash
 composer cs-check   # show what would change
@@ -44,13 +45,13 @@ composer cs-fix     # fix it
 
 ## Static Analysis with PHPStan
 
-PHPStan analyses `src/` at level 8 with the strict rules and deprecation rules extensions. The configuration is in `phpstan.neon`; highlights are:
+PHPStan analyses `src/` and `tests/` at level 8 with the strict rules, deprecation rules and PHPUnit extensions. The configuration is in `phpstan.neon`; highlights are:
 
 - `SPL_ROOT`/`SPL_DEBUG` "constant not found", `new static()` and array value type errors are ignored
 - `SPL_CLI` is treated as a runtime value
 - These strict rules are turned off: `booleansInConditions`, `disallowedEmpty`, `disallowedLooseComparison` and `disallowedShortTernary`
 
-There's no baseline: `src/` analyses with 0 errors. Fix new errors rather than hiding them: don't add `@phpstan-ignore` comments, `ignoreErrors` entries or a baseline.
+There's no baseline: `src/` and `tests/` analyse with 0 errors. Fix new errors rather than hiding them: don't add `@phpstan-ignore` comments, `ignoreErrors` entries or a baseline.
 
 ```bash
 composer phpstan   # analyse (0 errors expected)

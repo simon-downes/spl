@@ -22,31 +22,31 @@ final class ConfigTest extends TestCase {
     }
 
     public function testGetReturnsTopLevelValue(): void {
-        $this->assertSame('app', $this->config->get('name'));
+        self::assertSame('app', $this->config->get('name'));
     }
 
     public function testGetResolvesDotNotation(): void {
-        $this->assertSame('localhost', $this->config->get('database.host'));
-        $this->assertSame(3306, $this->config->get('database.port'));
-        $this->assertSame(5, $this->config->get('database.options.timeout'));
-        $this->assertSame(['timeout' => 5], $this->config->get('database.options'));
+        self::assertSame('localhost', $this->config->get('database.host'));
+        self::assertSame(3306, $this->config->get('database.port'));
+        self::assertSame(5, $this->config->get('database.options.timeout'));
+        self::assertSame(['timeout' => 5], $this->config->get('database.options'));
     }
 
     public function testGetReturnsDefaultForMissingKey(): void {
-        $this->assertNull($this->config->get('database.user'));
-        $this->assertSame('root', $this->config->get('database.user', 'root'));
-        $this->assertSame('x', $this->config->get('missing.deeply.nested', 'x'));
+        self::assertNull($this->config->get('database.user'));
+        self::assertSame('root', $this->config->get('database.user', 'root'));
+        self::assertSame('x', $this->config->get('missing.deeply.nested', 'x'));
     }
 
     public function testHas(): void {
-        $this->assertTrue($this->config->has('database.host'));
-        $this->assertFalse($this->config->has('database.user'));
+        self::assertTrue($this->config->has('database.host'));
+        self::assertFalse($this->config->has('database.user'));
     }
 
     public function testArrayAccessReads(): void {
-        $this->assertSame('localhost', $this->config['database.host']);
-        $this->assertTrue(isset($this->config['database.port']));
-        $this->assertFalse(isset($this->config['database.user']));
+        self::assertSame('localhost', $this->config['database.host']);
+        self::assertTrue(isset($this->config['database.port']));
+        self::assertFalse(isset($this->config['database.user']));
     }
 
     public function testIsImmutable(): void {
@@ -56,11 +56,11 @@ final class ConfigTest extends TestCase {
 
     public function testLoadReadsPhpFile(): void {
         $file = tempnam(sys_get_temp_dir(), 'spl-config-');
-        $this->assertIsString($file);
+        self::assertIsString($file);
 
         try {
             file_put_contents($file, "<?php return ['app' => ['debug' => true]];");
-            $this->assertTrue(Config::load($file)->get('app.debug'));
+            self::assertTrue(Config::load($file)->get('app.debug'));
         }
         finally {
             unlink($file);
