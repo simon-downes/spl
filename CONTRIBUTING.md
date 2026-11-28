@@ -4,7 +4,7 @@ How to work on the library itself. For using it, see [README.md](README.md) and 
 
 ## Development Setup
 
-You need PHP 8.4+ with the curl, mbstring, pdo and pdo_sqlite extensions, and Composer.
+You need PHP 8.4+ with the curl, mbstring, pdo, pdo_sqlite and posix extensions, and Composer.
 
 ```bash
 git clone https://github.com/simon-downes/spl.git
@@ -16,6 +16,17 @@ composer check
 ```
 
 `composer check` must pass before a change is merged.
+
+## Continuous Integration
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `master`, using the same composer scripts:
+
+| Job | PHP | Runs |
+|-----|-----|------|
+| Checks | 8.4 | `composer validate --strict`, `composer install`, `composer audit`, `composer cs-check`, `composer phpstan` |
+| Tests | 8.4, 8.5, 8.6 | `composer install` (the committed `composer.lock`), `composer test` |
+
+To reproduce a job locally, run its commands in order. The test jobs set `error_reporting=-1` in php.ini, so the PHP processes the tests start also report deprecations; set it in your php.ini (`php --ini` shows where) to match.
 
 ## Coding Standards
 

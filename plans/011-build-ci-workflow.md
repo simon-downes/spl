@@ -182,7 +182,7 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
 
 ## Milestones
 
-### [ ] M1 — CI workflow runs checks and the test matrix
+### [x] M1 — CI workflow runs checks and the test matrix
 
 - **Approach:** Write `.github/workflows/ci.yml` with `checks` and `tests` jobs per D2–D10
   (job names `Checks (PHP 8.4)` and `Tests (PHP ${{ matrix.php }})`, `fail-fast: false`).
@@ -195,7 +195,10 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
 - **Deliverable:** a valid workflow that runs the agreed checks and matrix.
 - **Verify:** `actionlint .github/workflows/ci.yml` prints nothing and exits 0;
   `composer validate --strict && composer audit && composer check` exit 0.
-- **Outcome:**
+- **Outcome:** `.github/workflows/ci.yml` with `Checks (PHP 8.4)` and `Tests (PHP 8.4|8.5|8.6)`;
+  CONTRIBUTING.md gained a Continuous Integration section and posix in the setup extensions.
+  actionlint v1.7.12 (built into /tmp, shellcheck integration on) exit 0 with no output;
+  `composer validate --strict`, `composer audit` exit 0; `composer check` OK (420 tests).
 
 ### [ ] M2 — PHPStan analyses tests/ with phpstan-phpunit
 
