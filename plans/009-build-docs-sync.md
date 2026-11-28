@@ -1,6 +1,6 @@
 # 009 — Sync AGENTS.md, README.md and CONTRIBUTING.md with the code
 
-Status: building
+Status: reviewing
 Branch: build-it/009-docs-sync (base: master @ 572099d)
 Worktree: /workspace/.git/build-it-worktrees/009-docs-sync
 
