@@ -1,6 +1,6 @@
 # 011 — GitHub Actions CI, PHPStan over tests, Dependabot
 
-Status: planning
+Status: building
 Branch: build-it/011-ci-workflow (base: master @ d275322)
 Worktree: /workspace/.git/build-it-worktrees/011-ci-workflow
 
@@ -69,3 +69,203 @@ Conventions: CONTRIBUTING.md and AGENTS.md; conventional commits.
   `git status --short` was empty)
 - Failing before this work: none (`composer check`: cs 0, phpstan 0, 420 tests OK)
 - Not included: the user's untracked `prompts/` directory in /workspace (unrelated)
+
+## Decisions
+
+| #   | Decision | Chosen | Rejected | Why | Source |
+|-----|----------|--------|----------|-----|--------|
+| D1  | Scope | The four agreed items (workflow, PHPStan over tests, Dependabot, docs) | Coverage, Rector, Mago, PHPStan level, repo settings | Agreed | user |
+| D2  | Jobs and PHP versions | `checks` on 8.4 (validate --strict, install, audit, cs-check, phpstan); `tests` matrix 8.4/8.5/8.6 on the lock; `lowest` on 8.4 | Analysis on every version | Agreed | user |
+| D3  | PHP 8.6 leg | A normal (blocking) leg; made `continue-on-error` only if it fails for a reason outside this repo, with the reason recorded | Experimental from the start | setup-php 2.40.0 provides 8.6 (nightly), and the agreed rule is to mark it experimental only on an outside failure | user (rule), self (applied) |
+| D4  | Hardening | `permissions: contents: read`; actions pinned to full commit SHAs with `# vX.Y.Z`; `persist-credentials: false` on checkout; `concurrency` on `${{ github.workflow }}-${{ github.ref }}` with cancel-in-progress; `timeout-minutes` 10 (checks) / 15 (tests, lowest); triggers `pull_request` and `push` to `master` only (no `pull_request_target`) | Tag pins; default token permissions | Agreed; no job needs to write or a secret | user (list), self (`persist-credentials`, numbers) |
+| D5  | Action versions | actions/checkout v7.0.1, actions/cache v6.1.0, shivammathur/setup-php 2.40.0 | Older majors (checkout v6, cache v5) | Newest release of each, looked up with `gh api` | self |
+| D6  | Runner | `ubuntu-latest` | `ubuntu-24.04` pinned | setup-php installs the PHP version on any image, and a pinned label needs manual bumps Dependabot can't make | self |
+| D7  | PHP extensions | `curl, mbstring, pdo_sqlite, posix` via a workflow-level `env.PHP_EXTENSIONS`, `coverage: none` | setup-php defaults only; a list per job | The suite calls `posix_geteuid()` unguarded and needs pdo_sqlite; one list can't drift between jobs | self |
+| D8  | `error_reporting` in test jobs | `ini-values: error_reporting=-1` in `tests` and `lowest` | setup-php's production php.ini default (no `E_DEPRECATED`) | Child PHP processes (fixtures, `php -S`) then report deprecations as SPL's debug mode intends; the suite passes this way locally | self |
+| D9  | Composer cache | `actions/cache` on `composer config cache-files-dir`, key `composer-${{ runner.os }}-<job>-${{ hashFiles('composer.lock') }}` (lowest: `composer.json`), restore-keys by prefix | `ramsey/composer-install`; no cache | One fewer third-party action to pin and trust; downloads are the slow part | self |
+| D10 | Reuse between jobs | Repeat the short setup steps per job, sharing the extension list through `env` | A local composite action; YAML anchors | Three jobs; a composite action adds a file and indirection for ~10 lines | self |
+| D11 | Detecting a too-low Twig minimum | New `tests/SPLTest.php` child-process test: `SPL::render()` in debug mode with `error_reporting=-1` prints the template and nothing on stderr | Rely on the existing suite | The existing suite passes on twig 3.0.4 because PHPUnit masks `error_reporting()` in-process, while real debug apps crash on it | self |
+| D12 | Twig minimum | `^3.9` (lowest version whose debug render passes on 8.4); `composer update --lock` for the content-hash only | Keep `^3.0` | 3.8.0 and below throw on PHP 8.4 in debug mode (Context) | self |
+| D13 | PHPStan in `lowest` | Run `composer phpstan` there if it reports 0 errors after `--prefer-lowest`; otherwise leave it out and record why | Always; never | Checks SPL against the minimum Twig API when it's clean, without chasing PHPStan-version noise | self (rule from user's "decide") |
+| D14 | phpstan-phpunit | `^2.1` in require-dev; include `extension.neon` and `rules.neon` | extension only | `rules.neon` reports nothing of its own on this suite, so it costs nothing and guards future tests | self |
+| D15 | 543 "Dynamic call to static method" errors | Call PHPUnit's static assertions statically (`self::assertSame()`), applied and enforced by php-cs-fixer's `php_unit_test_case_static_method_calls` (`call_type: self`) in `.php-cs-fixer.dist.php` | Turning off strict rules' `dynamicCallOnStaticMethod` | Turning it off would drop the check for `src/` too and is a relaxation; the fixer rule makes `composer cs-fix` correct new tests | self |
+| D16 | 51 "undefined method Response::getBody()" errors | `@method` tags for the six magic getters on `spl\web\Response`'s class docblock (docblock only) | A PHPStan stub file; calling `__call()` in tests | Follows `src/DB.php:24-43`; the docs belong next to `__call()`; no behaviour change (reported as the one src/ change) | self |
+| D17 | The 11 one-off test errors | Fix each in the test: restructure the `fsockopen` loop; `@return int` on the deliberately untyped CLI handler; readonly check through `ReflectionProperty::setValue()`; drop the always-true `assertInstanceOf`; read `Http::DEFAULTS` through `ReflectionClassConstant`; first-class callables in the multipart provider; `scandir() ?: []`; anonymous `Connection` subclass calls the parent constructor with an in-memory SQLite URL; `max(1, ...)` for `fread()`; a public getter on the anonymous class so its private property is read; fix the provider's key type | Ignores | Each keeps what the test checks (details in M2) | self |
+| D18 | Dependabot | `composer` and `github-actions` at `/`, `interval: monthly`; one group per ecosystem for `minor` and `patch` (majors get their own PRs); composer `versioning-strategy: increase-if-necessary`; commit prefixes `chore` + scope (composer) and `ci` (actions) | Weekly; `increase` (raises users' minimums on every minor); `lockfile-only` (never proposes majors) | A library should keep its minimums; majors need a deliberate review | user (monthly, grouping), self (rest) |
+| D19 | Where doc updates go | With the milestone that changes the behaviour | One docs milestone | No stale-docs window between commits | self |
+
+## Requirements
+
+- MUST run CI on `pull_request` and on `push` to `master`, with top-level `permissions:
+  contents: read`, no `pull_request_target`, no secrets, every `uses:` pinned to a 40-character
+  commit SHA with a `# vX.Y.Z` comment, a `concurrency` group per workflow and ref with
+  `cancel-in-progress: true`, and `timeout-minutes` on every job.
+  - AC: actionlint v1.7.12 reports nothing for `.github/workflows/ci.yml`;
+    `rg -n 'uses:' .github/workflows/ci.yml` shows only `@<40 hex> # v` pins.
+- MUST run a `checks` job on PHP 8.4: `composer validate --strict`, `composer install`,
+  `composer audit`, `composer cs-check`, `composer phpstan`.
+  - AC: on the PR, the checks job passes and its log shows the five steps.
+- MUST run a `tests` job on PHP 8.4, 8.5 and 8.6 with `composer install` from the lock and
+  `composer test`, extensions per D7, no coverage driver, `error_reporting=-1`.
+  - AC: on the PR, the three legs pass, or the 8.6 leg is `continue-on-error` with an outside
+    cause recorded (D3).
+- MUST run a `lowest` job on PHP 8.4: `composer update --prefer-lowest --prefer-stable`, then
+  `composer test` (and `composer phpstan` per D13), and the declared minimums MUST pass it.
+  - AC: on the PR, the lowest job passes.
+  - AC: locally, the new render test fails with twig 3.8.0 at lowest and passes with 3.9.0.
+- MUST cache Composer downloads (D9).
+  - AC: a job log shows the cache step restoring or saving a `composer-` key.
+- MUST declare `twig/twig: ^3.9` and keep `composer.lock` in sync (content-hash only).
+  - AC: `composer validate --strict` passes; `git diff master -- composer.lock` adds only the phpstan-phpunit
+    package (M2) and changes `content-hash` (M2, M3).
+- MUST analyse `src/` and `tests/` with PHPStan, phpstan-phpunit's `extension.neon` and
+  `rules.neon`, with 0 errors, no baseline, no new `ignoreErrors`, no new `@phpstan-ignore`.
+  - AC: `composer phpstan` prints `[OK] No errors`; `rg -n 'phpstan-ignore' src tests` lists
+    the same comments as master (line numbers may shift); `git diff master -- phpstan.neon` adds only `tests` to `paths` and
+    the two includes.
+- MUST keep test behaviour: same tests, no test removed or skipped.
+  - AC: `composer test` runs 420 + 1 (D11) tests, all OK.
+- MUST NOT change src/ behaviour; the only src/ change is D16's docblock.
+  - AC: `git diff master -- src` touches only comment lines in `src/web/Response.php`.
+- MUST add `.github/dependabot.yml` per D18.
+  - AC: the file parses as YAML with both ecosystems, `monthly`, and a `minor`/`patch` group
+    each (`yq` read).
+- MUST document CI (what runs, which PHP versions, how to reproduce locally), PHPStan over
+  `tests/`, the static assertion style and Dependabot in CONTRIBUTING.md, and the Twig minimum in
+  AGENTS.md.
+  - AC: `rg -n 'analyses .src/. at|src/. analyses with 0' CONTRIBUTING.md` finds nothing;
+    CONTRIBUTING.md has a CI section naming 8.4, 8.5, 8.6 and the three jobs; AGENTS.md says
+    `twig/twig ^3.9`.
+- MUST pass `composer check` locally.
+  - AC: `composer check` exits 0.
+
+Out of scope: coverage, Rector, Mago, PHPStan level, existing `ignoreErrors`, src/ behaviour,
+branch protection and other repository settings, Dependabot auto-merge.
+
+## Design
+
+### Overview
+
+One workflow with three jobs that call the existing composer scripts, so CI runs what a
+contributor runs. PHPStan's `paths` gain `tests` with the PHPUnit extension, and the test errors
+are fixed in the tests (plus one docblock in src/). A new child-process test makes the lowest-deps
+job able to see a too-old Twig, and the Twig minimum is raised to the version that passes it.
+
+### Stack
+
+- shivammathur/setup-php (new, agreed): PHP 8.4–8.6 with extensions and Composer.
+- actions/checkout, actions/cache (new): checkout and the Composer download cache.
+- phpstan/phpstan-phpunit (new, require-dev, agreed): PHPUnit-aware types and rules.
+- actionlint (local tool only, not committed): `go install …@v1.7.12` into a temp GOBIN.
+
+### Code structure
+
+- `.github/workflows/ci.yml` (new), `.github/dependabot.yml` (new).
+- `phpstan.neon`, `.php-cs-fixer.dist.php`, `composer.json`, `composer.lock`.
+- `src/web/Response.php`: class docblock only.
+- Tests: the files named in D17, plus the bulk `self::` rewrite; new test in `tests/SPLTest.php`
+  following `testWebExceptionWithUnknownStatusIsReportedAsServerError` (`runFixture()` with
+  `$env` and `$ini`).
+
+### Non-functional
+
+- Security: read-only `GITHUB_TOKEN`, no secrets, no `pull_request_target`, no
+  `${{ github.event.* }}` interpolated into `run:`, checkout without persisted credentials,
+  actions pinned by SHA (Dependabot bumps the SHA and the comment).
+- Time: `timeout-minutes` 10/15; the suite takes ~10 s locally.
+
+### Config / infra
+
+- Workflow env: `PHP_EXTENSIONS`. setup-php inputs: `php-version`, `extensions`,
+  `coverage: none`, `ini-values: error_reporting=-1` (test jobs), `tools: composer:v2`.
+- No secrets or repository settings. Required checks are for the user to set (Follow-ups).
+
+## Milestones
+
+### [ ] M1 — CI workflow runs checks and the test matrix
+
+- **Approach:** Write `.github/workflows/ci.yml` with `checks` and `tests` jobs per D2–D10
+  (job names `Checks (PHP 8.4)` and `Tests (PHP ${{ matrix.php }})`, `fail-fast: false`).
+  Steps: checkout → setup-php → cache dir to `$GITHUB_OUTPUT` → actions/cache → composer
+  commands with `--no-interaction --no-progress`. Install actionlint v1.7.12 with
+  `GOBIN=/tmp/actionlint-bin go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12` and
+  fix what it reports. CONTRIBUTING.md: new "Continuous integration" section (jobs, PHP versions,
+  local equivalents incl. `error_reporting=-1`) and posix in the setup extension list.
+- **Test seam:** actionlint; the composer commands the jobs run, locally.
+- **Deliverable:** a valid workflow that runs the agreed checks and matrix.
+- **Verify:** `actionlint .github/workflows/ci.yml` prints nothing and exits 0;
+  `composer validate --strict && composer audit && composer check` exit 0.
+- **Outcome:**
+
+### [ ] M2 — PHPStan analyses tests/ with phpstan-phpunit
+
+- **Approach:** `composer require --dev phpstan/phpstan-phpunit:^2.1`; add `tests` to `paths` and
+  both includes to `phpstan.neon`. Add `php_unit_test_case_static_method_calls` (`call_type:
+  self`) to `.php-cs-fixer.dist.php` and run `composer cs-fix`. Add the `@method` tags (D16):
+  `getStatus(): array{code: int, message: string}`, `getBody(): string`, `getHeaders():
+  array<string, string>`, `getCookies()` with the `$cookies` property's `@var` shape, `getHeader(string $name):
+  ?string`, `getCookie(string $name)` returning one cookie of that shape or null.
+  Fix the D17 errors, re-run PHPStan and fix anything the narrowing reveals the same way.
+  CONTRIBUTING.md: PHPStan section covers `src/` and `tests/` and phpstan-phpunit; Coding
+  Standards notes static assertion calls.
+- **Test seam:** `composer phpstan`; the suite itself proves behaviour is kept.
+- **Deliverable:** `composer phpstan` reports 0 errors over src/ and tests/.
+- **Verify:** `composer check` exits 0 with 420 tests; `git diff master -- src` is comment-only;
+  `rg -n 'phpstan-ignore' src tests` has master's comments only.
+- **Outcome:**
+
+### [ ] M3 — Lowest-dependencies job verifies the declared minimums
+
+- **Approach:** Add the D11 test to `tests/SPLTest.php`: a `templates/hello.twig` in the temp root
+  using `if`, `for`/`loop`, a filter, `default` and `set`; `runFixture()` with `APP_DEBUG=true`
+  and `error_reporting=-1`; assert exit 0, the exact stdout and empty stderr. In a temp copy
+  under /tmp, see it fail with `composer update --prefer-lowest --prefer-stable --with
+  twig/twig:3.8.0` and pass with 3.9.0, then delete the copy. Set `twig/twig: ^3.9`, `composer update --lock`. Add
+  the `lowest` job (`Tests (PHP 8.4, lowest dependencies)`), then apply D13 after running
+  `composer phpstan` at lowest. AGENTS.md: `twig/twig ^3.9`; CONTRIBUTING.md CI section: the
+  lowest job.
+- **Test seam:** the fixture's exit code, stdout and stderr; the lowest job.
+- **Edge cases:** a dependency other than Twig fails at lowest → raise its constraint the same
+  way if that's enough, otherwise Hard stop.
+- **Deliverable:** the lowest job and a Twig minimum that passes it.
+- **Verify:** temp copy: new test fails at twig 3.8.0, passes at 3.9.0, full suite passes at
+  lowest; worktree: `composer validate --strict`, `composer check`, actionlint exit 0.
+- **Outcome:**
+
+### [ ] M4 — Dependabot keeps Composer and Actions up to date
+
+- **Approach:** `.github/dependabot.yml` per D18. CONTRIBUTING.md: one paragraph on Dependabot
+  in the CI section.
+- **Test seam:** the YAML file.
+- **Deliverable:** monthly grouped update PRs once merged.
+- **Verify:** `yq '.updates[] | [."package-ecosystem", .schedule.interval, (.groups | keys)]'
+  .github/dependabot.yml` shows both ecosystems, `monthly` and one group each; `composer check`
+  exits 0.
+- **Outcome:**
+
+## Deviations
+
+## Risks
+
+- PHP 8.6 is a nightly (`8.6.0-dev`): a leg can break for reasons outside the repo after merge.
+- No local PHP 8.5/8.6: their results come only from CI.
+- Twig 3.9 at lowest is verified on PHP 8.4 only; a user on 8.5/8.6 with an old Twig may still
+  see that PHP version's deprecations.
+
+## Review
+
+- Plan review: one pass, done by the orchestrator itself against PLAN-REVIEW.md (no reviewer
+  subagent can be spawned in this session). Fixed: ⚠️ M2 `getCookies()` shape contradicted the
+  property's `@var` (now references it); ℹ️ phpstan-ignore AC ignored line shifts from the new
+  docblock; ℹ️ D17's private-property fix was vague (now a public getter); ℹ️ composer.lock AC
+  didn't say which milestone changes what; ℹ️ M3 didn't say the /tmp copy is deleted. Checked
+  and fine: every named file exists or is marked new, the composer scripts exist, the posix and
+  PHPUnit/SPL error-handler claims (`SPLTest.php:302`, `ErrorHandler.php:275`, `SPL.php:236`),
+  `DB.php:24-43` `@method` pattern, `runFixture()` `$ini` parameter. No ❌, so no second pass.
+
+## Outcome
+
+PR: pending
+CI: pending
+
+## Follow-ups
