@@ -1,6 +1,6 @@
 # 011 — GitHub Actions CI, PHPStan over tests, Dependabot
 
-Status: reviewing
+Status: done
 Branch: build-it/011-ci-workflow (base: master @ d275322)
 Worktree: /workspace/.git/build-it-worktrees/011-ci-workflow
 
@@ -276,6 +276,10 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
 
 ## Risks
 
+- `tools: composer:v2` floats: a new Composer default can change CI without a repo change.
+- `composer audit` in the checks job turns CI red when a locked package gets a new advisory, with
+  no code change; the fix is a Dependabot (or manual) update.
+
 - PHP 8.6 is a nightly (`8.6.0-dev`): a leg can break for reasons outside the repo after merge.
 - No local PHP 8.5/8.6: their results come only from CI.
 - Twig 3.9 at lowest is verified on PHP 8.4 only; a user on 8.5/8.6 with an old Twig may still
@@ -291,8 +295,36 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
   and fine: every named file exists or is marked new, the composer scripts exist, the posix and
   PHPUnit/SPL error-handler claims (`SPLTest.php:302`, `ErrorHandler.php:275`, `SPL.php:236`),
   `DB.php:24-43` `@method` pattern, `runFixture()` `$ini` parameter. No ❌, so no second pass.
+- Code review: two passes by the orchestrator itself against CODE-REVIEW.md (no reviewer
+  subagent can be spawned in this session), base d275322, 28 files. The bulk `self::` rewrite was
+  checked by diffing master's tests with `$this->assert*|fail|markTest*(` mapped to `self::`
+  against HEAD: only the D17 edits and the new test remain.
+  - `general`: fixed ℹ️ `tests/util/DebugTest.php`: the new `secret()` getter had no reason
+    given and looked deletable (comment added). Checked and fine: each D17 change keeps what its
+    test checks (the readonly test gets the same `Error`; the multipart test still sends through
+    `Http::post`/`Http::put`; `makeDSN()` still parses without a network connection); the new
+    test asserts the exact exit/stdout/stderr; docs match the workflow.
+  - `risk` (run: the diff adds CI, which runs repository and dependency code): no change needed.
+    Checked: `pull_request` only (no `pull_request_target`/`workflow_run`), top-level `contents:
+    read`, no secrets referenced, no `${{ github.event.* }}` or other PR-controlled expressions in
+    `run:` (only `composer config cache-files-dir` into `$GITHUB_OUTPUT`), `persist-credentials:
+    false`, all three actions pinned to commit SHAs resolved with `gh api` (setup-php's annotated
+    tag dereferenced). PR caches are scoped to the PR ref, so a PR can't poison `master`'s cache.
+    `COMPOSER_NO_BLOCKING=1` installs versions with advisories only in the lowest job, which has a
+    read-only token and no secrets. Rejected ⚠️ "pin Composer instead of `composer:v2`": a new
+    Composer default can change CI (as 2.11's blocking did), but a pinned version misses fixes and
+    Dependabot can't bump it; recorded under Risks.
+- Merge risk: Low: src/ changes only by a docblock and the failure paths are CI misconfiguration
+  (visible on this PR's run) or the twig/twig `^3.9` floor stopping an app pinned to Twig <3.9
+  from updating SPL, which is easy to see in Composer's output and to revert.
 
 ## Outcome
+
+Delivered `.github/workflows/ci.yml` (Checks on 8.4; Tests on 8.4/8.5/8.6; lowest dependencies on
+8.4), PHPStan over src/ and tests/ with phpstan-phpunit (604 test errors fixed, 0 left),
+`twig/twig: ^3.9` with a regression test, `.github/dependabot.yml`, and docs. Local evidence:
+`composer check` OK (cs 0, PHPStan 0, 421 tests), actionlint v1.7.12 clean, lowest deps pass in a
+/tmp copy. Not verified locally: PHP 8.5/8.6 (CI only).
 
 PR: pending
 CI: pending
