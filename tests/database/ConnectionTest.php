@@ -217,14 +217,14 @@ final class ConnectionTest extends TestCase {
     #[DataProvider('missingDatabaseProvider')]
     public function testRejectsSqliteURLWithoutDatabase(string $url): void {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('No database name specified');
+        $this->expectExceptionMessageIs('No database name specified');
 
         new Connection($url);
     }
 
     public function testRejectsFourSlashSqliteURL(): void {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Invalid database configuration');
+        $this->expectExceptionMessageIsOrContains('Invalid database configuration');
 
         self::makeDSN('sqlite:////abs/path.db');
     }
@@ -300,7 +300,7 @@ final class ConnectionTest extends TestCase {
     #[DataProvider('missingHostProvider')]
     public function testRejectsNetworkURLWithoutHost(string $url): void {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('No database host specified');
+        $this->expectExceptionMessageIs('No database host specified');
 
         self::makeDSN($url);
     }

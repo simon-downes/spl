@@ -108,7 +108,7 @@ forces, then the declared floors, the lowest-deps verification and the docs.
 
 ## Milestones
 
-### [ ] M1 — Run the suite on PHPUnit 13.4 with no deprecations
+### [x] M1 — Run the suite on PHPUnit 13.4 with no deprecations
 
 - **Approach:** set `phpunit/phpunit: ^13.4` in composer.json and run
   `composer update phpunit/phpunit --with-all-dependencies`. Replace each of the 14
@@ -122,7 +122,21 @@ forces, then the declared floors, the lowest-deps verification and the docs.
 - **Verify:** `composer check` passes (0 cs fixes, `[OK] No errors`, `OK (421 tests`);
   `vendor/bin/phpunit --display-phpunit-deprecations --display-deprecations` ends `OK` with no
   deprecation lines; `rg -n 'expectExceptionMessage\(' tests` finds nothing.
-- **Outcome:**
+- **Outcome:** phpunit 13.4.8 locked (`composer update phpunit/phpunit -W` moved only
+  phpunit's own dependencies, sebastian/* and phpunit/*, plus nikic/php-parser 5.9.0 → 5.10.0
+  for php-code-coverage 14, and dropped theseer/tokenizer). With every call switched to
+  `expectExceptionMessageIs()`, 12 runs (4 call sites) failed on exact matching; those 4 became
+  `IsOrContains`: SPLRenderTest:55 (Twig appends `("<path>")`), ConnectionTest:227 (the
+  message continues `: <url>`), AppTest:114 (the key is quoted inside a longer message),
+  ResponseTest:103 (`Malformed UTF-8 characters, possibly incorrectly encoded`). The other 10
+  stay `Is`: ConnectionTest:220/303, EnvTest:241, ResponseTest:96/178, CLITest:384/468/477/489,
+  AppTest:225. `phpunit.xml.dist`: `executionOrder="depends,defects"` → `executionOrder="defects"`
+  + `resolveDependencies="true"`, nothing else; `xmllint --schema vendor/phpunit/phpunit/phpunit.xsd`
+  rejects only the old `executionOrder` value and accepts the new file, so the
+  deprecated-schema notice had the same cause. Evidence: `composer check` → 0 files to fix,
+  `[OK] No errors`, `OK (421 tests, 1096 assertions)`; `phpunit --display-phpunit-deprecations
+  --display-deprecations --display-all-issues` → `OK`, no issue sections; no
+  `expectExceptionMessage(` left in tests/.
 
 ### [ ] M2 — Raise the declared floors and verify the lowest versions
 

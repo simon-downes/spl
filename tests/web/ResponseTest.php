@@ -93,14 +93,14 @@ final class ResponseTest extends TestCase {
 
     public function testUnknownStatusCodeIsRejected(): void {
         $this->expectException(Exception::class);
-        $this->expectExceptionMessage('299 is not a valid HTTP status code');
+        $this->expectExceptionMessageIs('299 is not a valid HTTP status code');
 
         Response::html('', 299);
     }
 
     public function testJsonThrowsOnMalformedUtf8(): void {
         $this->expectException(JsonException::class);
-        $this->expectExceptionMessage('Malformed UTF-8');
+        $this->expectExceptionMessageIsOrContains('Malformed UTF-8');
 
         Response::json(['x' => "\xB1\x31"]);
     }
@@ -175,7 +175,7 @@ final class ResponseTest extends TestCase {
 
     public function testCookieRejectsUnknownSameSite(): void {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid SameSite value: bogus');
+        $this->expectExceptionMessageIs('Invalid SameSite value: bogus');
 
         Response::text('x')->setCookie('s', 'v', samesite: 'bogus');
     }
