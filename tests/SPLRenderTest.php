@@ -52,7 +52,7 @@ final class SPLRenderTest extends TestCase {
 
         // the legacy directory exists and holds the template, so only the default path can fail
         $this->expectException(LoaderError::class);
-        $this->expectExceptionMessage('The "' . $this->root . '/templates" directory does not exist');
+        $this->expectExceptionMessageIsOrContains('The "' . $this->root . '/templates" directory does not exist');
         SPL::render('hello.html');
     }
 

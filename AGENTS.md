@@ -21,7 +21,7 @@ an HTTP client, a regex router, CLI helpers and string utilities. Simplicity ove
 
 ## Requirements and installation
 
-PHP ^8.4 with ext-pdo (plus your driver), ext-mbstring and ext-curl; installs twig/twig ^3.9.
+PHP ^8.4 with ext-pdo (plus your driver), ext-mbstring and ext-curl; installs twig/twig ^3.31.1.
 
 ```bash
 composer require simon-downes/spl

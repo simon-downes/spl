@@ -381,7 +381,7 @@ final class CLITest extends TestCase {
         $file = $this->commandsFile("'bad' => ['description' => 'Bad', 'handler' => {$handler}],");
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Command 'bad' must return null or an exit code from 0 to 255, {$got}");
+        $this->expectExceptionMessageIs("Command 'bad' must return null or an exit code from 0 to 255, {$got}");
 
         $this->dispatch($file, ['cli', 'bad']);
     }
@@ -465,7 +465,7 @@ final class CLITest extends TestCase {
         $this->expectOutputString('');
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("{$command} in {$file}: {$problem}");
+        $this->expectExceptionMessageIs("{$command} in {$file}: {$problem}");
 
         $this->dispatch($file, ['cli', 'ok']);
     }
@@ -474,7 +474,7 @@ final class CLITest extends TestCase {
         $file = sys_get_temp_dir() . '/spl-cli-missing-' . bin2hex(random_bytes(4)) . '.php';
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Commands file not found: {$file}");
+        $this->expectExceptionMessageIs("Commands file not found: {$file}");
 
         $this->dispatch($file, ['cli']);
     }
@@ -486,7 +486,7 @@ final class CLITest extends TestCase {
         file_put_contents($file, "<?php return 'nope';\n");
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Commands file must return an array: {$file}");
+        $this->expectExceptionMessageIs("Commands file must return an array: {$file}");
 
         $this->dispatch($file, ['cli']);
     }

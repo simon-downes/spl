@@ -238,7 +238,7 @@ final class EnvTest extends TestCase {
         $this->writeEnv(['SPL_TEST_BROKEN="${SPL_TEST_UNDEFINED}"']);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Undefined environment variable: 'SPL_TEST_UNDEFINED'");
+        $this->expectExceptionMessageIs("Undefined environment variable: 'SPL_TEST_UNDEFINED'");
         Env::load($this->file);
     }
 

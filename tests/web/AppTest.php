@@ -111,7 +111,7 @@ final class AppTest extends TestCase {
     #[DataProvider('invalidRouteKeys')]
     public function testRouteWithoutValidMethodPrefixThrows(string $key): void {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage("\"{$key}\"");
+        $this->expectExceptionMessageIsOrContains("\"{$key}\"");
 
         TestableApp::add([$key => fn(Request $r) => 'x']);
     }
@@ -222,7 +222,7 @@ final class AppTest extends TestCase {
         TestableApp::add(['GET:/users/(?<user_id>\d+)' => fn(Request $r, string $id) => $id]);
 
         $this->expectException(Error::class);
-        $this->expectExceptionMessage('Unknown named parameter $user_id');
+        $this->expectExceptionMessageIs('Unknown named parameter $user_id');
 
         TestableApp::dispatchRequest($this->request('GET', '/users/42'));
     }

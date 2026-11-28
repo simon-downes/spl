@@ -16,14 +16,14 @@
         "ext-curl": "*",
         "ext-pdo": "*",
         "ext-mbstring": "*",
-        "twig/twig": "^3.9"
+        "twig/twig": "^3.31.1"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
-        "phpstan/phpstan": "^2.1",
-        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpstan/phpstan": "^2.3",
+        "phpstan/phpstan-strict-rules": "^2.1",
         "phpstan/phpstan-deprecation-rules": "^2.0",
-        "phpunit/phpunit": "^12.0",
+        "phpunit/phpunit": "^13.4",
         "phpstan/phpstan-phpunit": "^2.1"
     },
     "autoload": {
