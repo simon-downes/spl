@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use PDO;
 use RuntimeException;
+use SensitiveParameterValue;
 use spl\database\Connection;
 use stdClass;
 
@@ -227,6 +228,62 @@ final class ConnectionTest extends TestCase {
         $this->expectExceptionMessage('Invalid database configuration');
 
         self::makeDSN('sqlite:////abs/path.db');
+    }
+
+    /**
+     * URLs that parse_url() rejects, and the URL the error message should show.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function unparseableURLProvider(): array {
+        return [
+            'slash in password'      => ['mysql://user:p/ss@host/db', 'mysql://user:<password>@host/db'],
+            'hash in password'       => ['mysql://user:p#ss@host/db', 'mysql://user:<password>@host/db'],
+            'bad port'               => ['mysql://u:p@ss@host:abc/db', 'mysql://u:<password>@host:abc/db'],
+            'empty host'             => ['mysql://u:p@/db', 'mysql://u:<password>@/db'],
+            'no host or at'          => ['mysql://root:p/ss', 'mysql://root:<password>'],
+            'no password, bad port'  => ['mysql://user@host:abc/db', 'mysql://user@host:abc/db'],
+            'no credentials'         => ['sqlite:////abs/path.db', 'sqlite:////abs/path.db'],
+        ];
+    }
+
+    #[DataProvider('unparseableURLProvider')]
+    public function testInvalidURLErrorMasksPassword(string $url, string $shown): void {
+        try {
+            new Connection($url);
+            $this->fail('Expected RuntimeException');
+        }
+        catch (RuntimeException $e) {
+            $this->assertSame("Invalid database configuration: {$shown}", $e->getMessage());
+        }
+    }
+
+    /**
+     * PHP only records trace arguments with zend.exception_ignore_args off (its built-in default).
+     */
+    #[RunInSeparateProcess]
+    public function testTraceArgumentsRedactTheURL(): void {
+        ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            new Connection('mysql://user:p/ss@host/db');
+            $this->fail('Expected RuntimeException');
+        }
+        catch (RuntimeException $e) {
+            $frames = [];
+            foreach ($e->getTrace() as $frame) {
+                if (($frame['class'] ?? '') === Connection::class) {
+                    $frames[$frame['function']] = $frame['args'] ?? [];
+                }
+            }
+
+            $this->assertSame(['makeDSN', '__construct'], array_keys($frames));
+            foreach ($frames as $args) {
+                $this->assertInstanceOf(SensitiveParameterValue::class, $args[0] ?? null);
+            }
+            $this->assertStringNotContainsString('p/ss', $e->getTraceAsString());
+            $this->assertStringNotContainsString('user:p', $e->getTraceAsString());
+        }
     }
 
     /**

@@ -173,6 +173,11 @@ getInfo(): array
 - No row: `getRow()` returns `[]`, `getOne()` `null`. `execute()` returns affected rows.
   `getAssoc()` keys rows by the first column, `getAssocMulti()` by the first two.
 - `getDSN()` and `getInfo()` include the password.
+- A URL that `parse_url()` rejects throws `Invalid database configuration: <url>` with the
+  password masked (`mysql://user:<password>@host/db`; without an `@`, everything after the
+  first `:` past `scheme://`). The URL parameters of `Connection::__construct()`,
+  `Str::parseURL()` and `Str::buildURL()` are `#[\SensitiveParameter]`, so trace arguments
+  are redacted.
 
 ### Random and Str
 
@@ -438,4 +443,3 @@ php cli.php users:show 2; echo $?   # User not found, 1
 
 - No `Allow` header on 405; a HEAD that fails with a 5xx gets the error page body.
 - A `WebException` with an unknown status code (e.g. 418) gives a 500.
-- The `Invalid database configuration: <url>` error includes the password.

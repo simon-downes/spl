@@ -258,7 +258,7 @@ Set `DB_DSN` and use the `DB` facade; it connects on first use.
 - `pgsql://user:pass@localhost:5432/app`
 - `sqlite://localhost/var/app.db` - relative to the app root, and `var/` must exist (`sqlite:///abs/path.db` for absolute, `sqlite://localhost/:memory:` for in-memory)
 
-Don't log or echo `DB_DSN`: it has the password in it, and so does the error you get for a malformed one.
+Don't log or echo `DB_DSN`: it has the password in it. If the URL can't be parsed, the error shows it with the password masked (`mysql://user:<password>@localhost/app`), and PHP stack traces show the URL argument as redacted.
 
 ```php
 $users = DB::getAll('SELECT * FROM users WHERE status = ?', ['active']);

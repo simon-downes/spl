@@ -198,7 +198,7 @@ baseline can go.
   `<title>Internal Server Error</title>`); after: ErrorPageTest 4 tests OK, `composer check` exit 0
   (405 tests).
 
-### [ ] M2 — Mask DSN passwords in errors and traces
+### [x] M2 — Mask DSN passwords in errors and traces
 
 - **Approach:** Tests first in `tests/database/ConnectionTest.php`: data provider of D4 cases
   through `new Connection($url)` (makeDSN throws before any connection) asserting the exact
@@ -216,7 +216,15 @@ baseline can go.
 - **Deliverable:** a malformed DSN reports `mysql://user:<password>@host/db`; trace args redacted.
 - **Verify:** `composer test -- --filter 'ConnectionTest|StrTest'` fails before and passes after;
   `composer check` exits 0.
-- **Outcome:**
+- **Outcome:** `Connection::maskPassword()` (private static, D4) masks the message;
+  `#[\SensitiveParameter]` on `Connection::__construct/makeDSN/maskPassword` `$url`,
+  `Str::parseURL` `$url`, `Str::buildURL` `$parts`. Before the fix 8 new cases failed (5 message
+  cases, the trace test "a string is an instance of SensitiveParameterValue", 2 reflection
+  cases); the 2 "unchanged" cases passed. The `p@s/s` case was dropped from the provider because
+  `parse_url()` accepts it (host `s`); an unencoded `@` is covered by `mysql://u:p@ss@host:abc/db`.
+  After: ConnectionTest+StrTest 96 tests OK; `composer check` exit 0 (415 tests). Audit:
+  `rg -n 'throw new|Log::' src/database src/Str.php` lists only the 5 messages in the AC.
+  Docs: README.md:261, AGENTS.md DB section, Known limitations DSN line removed.
 
 ### [ ] M3 — Unknown-status WebException falls back to 500
 
