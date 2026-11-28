@@ -1,6 +1,6 @@
 # 010 — Bug fixes: error page title, DSN password masking, unknown WebException status, PHPStan baseline
 
-Status: building
+Status: reviewing
 Branch: build-it/010-bugfixes-secrets-baseline (base: master @ 0a5b99b)
 Worktree: /workspace/.git/build-it-worktrees/010-bugfixes-secrets-baseline
 
