@@ -22,6 +22,13 @@ use InvalidArgumentException;
  *   $response = Response::html('<h1>Hello World</h1>');
  *   $response = Response::json(['status' => 'success']);
  *   $response = Response::redirect('/new-location');
+ *
+ * @method array{code: int, message: string} getStatus() Get the status code and message
+ * @method string getBody() Get the body
+ * @method array<string, string> getHeaders() Get the headers, keyed by lower-case name
+ * @method array<string, array{value: string, expires: int, path: string, domain: string, secure: bool, httponly: bool, samesite: 'Strict'|'Lax'|'None'}> getCookies() Get the cookies, keyed by name
+ * @method ?string getHeader(string $name) Get a header by name (any case), or null
+ * @method ?array{value: string, expires: int, path: string, domain: string, secure: bool, httponly: bool, samesite: 'Strict'|'Lax'|'None'} getCookie(string $name) Get a cookie by name, or null
  */
 class Response {
 

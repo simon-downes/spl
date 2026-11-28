@@ -15,7 +15,7 @@ final class EnvTest extends TestCase {
 
     protected function setUp(): void {
         $file = tempnam(sys_get_temp_dir(), 'spl-env-');
-        $this->assertIsString($file);
+        self::assertIsString($file);
         $this->file = $file;
 
         file_put_contents($this->file, implode("\n", [
@@ -48,24 +48,24 @@ final class EnvTest extends TestCase {
     public function testLoadAddsValuesToEnvironment(): void {
         Env::load($this->file);
 
-        $this->assertSame('hello', Env::get('SPL_TEST_STRING'));
-        $this->assertSame('spaced out', Env::get('SPL_TEST_SPACED'));
-        $this->assertSame('hello-world', Env::get('SPL_TEST_REF'));
-        $this->assertArrayNotHasKey('# a comment', Env::all());
+        self::assertSame('hello', Env::get('SPL_TEST_STRING'));
+        self::assertSame('spaced out', Env::get('SPL_TEST_SPACED'));
+        self::assertSame('hello-world', Env::get('SPL_TEST_REF'));
+        self::assertArrayNotHasKey('# a comment', Env::all());
     }
 
     public function testGetConvertsTypedStrings(): void {
         Env::load($this->file);
 
-        $this->assertTrue(Env::get('SPL_TEST_TRUE'));
-        $this->assertFalse(Env::get('SPL_TEST_FALSE'));
-        $this->assertNull(Env::get('SPL_TEST_NULL', 'default'));
-        $this->assertSame('quoted value', Env::get('SPL_TEST_QUOTED'));
+        self::assertTrue(Env::get('SPL_TEST_TRUE'));
+        self::assertFalse(Env::get('SPL_TEST_FALSE'));
+        self::assertNull(Env::get('SPL_TEST_NULL', 'default'));
+        self::assertSame('quoted value', Env::get('SPL_TEST_QUOTED'));
     }
 
     public function testGetReturnsDefaultForMissingVariable(): void {
-        $this->assertNull(Env::get('SPL_TEST_MISSING'));
-        $this->assertSame('fallback', Env::get('SPL_TEST_MISSING', 'fallback'));
+        self::assertNull(Env::get('SPL_TEST_MISSING'));
+        self::assertSame('fallback', Env::get('SPL_TEST_MISSING', 'fallback'));
     }
 
     public function testLoadDoesNotOverwriteExistingValues(): void {
@@ -73,14 +73,14 @@ final class EnvTest extends TestCase {
 
         Env::load($this->file);
 
-        $this->assertSame('original', Env::get('SPL_TEST_EXISTING'));
+        self::assertSame('original', Env::get('SPL_TEST_EXISTING'));
     }
 
     public function testEnvHelperReadsLoadedValues(): void {
         Env::load($this->file);
 
-        $this->assertSame('hello', env('SPL_TEST_STRING'));
-        $this->assertTrue(env('SPL_TEST_TRUE'));
+        self::assertSame('hello', env('SPL_TEST_STRING'));
+        self::assertTrue(env('SPL_TEST_TRUE'));
     }
 
     public function testLoadThrowsForUnreadableFile(): void {
@@ -91,7 +91,7 @@ final class EnvTest extends TestCase {
     public function testSafeLoadIgnoresUnreadableFile(): void {
         Env::safeLoad($this->file . '.missing');
 
-        $this->assertNull(Env::get('SPL_TEST_STRING'));
+        self::assertNull(Env::get('SPL_TEST_STRING'));
     }
 
     public function testLoadAcceptsExportPrefix(): void {
@@ -102,8 +102,8 @@ final class EnvTest extends TestCase {
 
         Env::load($this->file);
 
-        $this->assertSame('yes', Env::get('SPL_TEST_EXPORTED'));
-        $this->assertSame('also', Env::get('SPL_TEST_EXPORTED_SPACED'));
+        self::assertSame('yes', Env::get('SPL_TEST_EXPORTED'));
+        self::assertSame('also', Env::get('SPL_TEST_EXPORTED_SPACED'));
     }
 
     /**
@@ -122,9 +122,9 @@ final class EnvTest extends TestCase {
 
         Env::load($this->file);
 
-        $this->assertArrayHasKey('export', $_ENV);
-        $this->assertSame($expected, $_ENV['export']);
-        $this->assertArrayNotHasKey('', $_ENV);
+        self::assertArrayHasKey('export', $_ENV);
+        self::assertSame($expected, $_ENV['export']);
+        self::assertArrayNotHasKey('', $_ENV);
     }
 
     public function testLoadStripsInlineCommentsFromUnquotedValues(): void {
@@ -139,12 +139,12 @@ final class EnvTest extends TestCase {
 
         Env::load($this->file);
 
-        $this->assertSame('bar', Env::get('SPL_TEST_COMMENTED'));
-        $this->assertSame('bar', Env::get('SPL_TEST_TABBED'));
-        $this->assertSame('#fff', Env::get('SPL_TEST_COLOUR'));
-        $this->assertSame('http://host/path#frag', Env::get('SPL_TEST_URL'));
-        $this->assertSame('', Env::get('SPL_TEST_ONLY_COMMENT'));
-        $this->assertSame('', Env::get('SPL_TEST_EMPTY'));
+        self::assertSame('bar', Env::get('SPL_TEST_COMMENTED'));
+        self::assertSame('bar', Env::get('SPL_TEST_TABBED'));
+        self::assertSame('#fff', Env::get('SPL_TEST_COLOUR'));
+        self::assertSame('http://host/path#frag', Env::get('SPL_TEST_URL'));
+        self::assertSame('', Env::get('SPL_TEST_ONLY_COMMENT'));
+        self::assertSame('', Env::get('SPL_TEST_EMPTY'));
     }
 
     public function testLoadKeepsHashInsideQuotedValues(): void {
@@ -155,8 +155,8 @@ final class EnvTest extends TestCase {
 
         Env::load($this->file);
 
-        $this->assertSame('x # y', Env::get('SPL_TEST_DQ'));
-        $this->assertSame('x # y', Env::get('SPL_TEST_SQ'));
+        self::assertSame('x # y', Env::get('SPL_TEST_DQ'));
+        self::assertSame('x # y', Env::get('SPL_TEST_SQ'));
     }
 
     public function testLoadKeepsQuotedPartIntactWhenTextFollowsIt(): void {
@@ -169,10 +169,10 @@ final class EnvTest extends TestCase {
         Env::load($this->file);
 
         // quoted part followed by other text: kept literally, comment only after the closing quote
-        $this->assertSame('"a # b" c', Env::get('SPL_TEST_QH'));
-        $this->assertSame("'a # b' c", Env::get('SPL_TEST_QS'));
+        self::assertSame('"a # b" c', Env::get('SPL_TEST_QH'));
+        self::assertSame("'a # b' c", Env::get('SPL_TEST_QS'));
         // no closing quote: the unquoted comment rule applies to the whole value
-        $this->assertSame('"a', Env::get('SPL_TEST_QU'));
+        self::assertSame('"a', Env::get('SPL_TEST_QU'));
     }
 
     public function testLoadStripsQuotesBeforeStoringAndInterpolating(): void {
@@ -187,14 +187,14 @@ final class EnvTest extends TestCase {
 
         Env::load($this->file);
 
-        $this->assertSame('quoted value', $_ENV['SPL_TEST_Q']);
-        $this->assertSame('quoted value!', Env::get('SPL_TEST_R'));
+        self::assertSame('quoted value', $_ENV['SPL_TEST_Q']);
+        self::assertSame('quoted value!', Env::get('SPL_TEST_R'));
         // loading strips one pair and get() strips another (accepted trade-off, D4)
-        $this->assertSame('"kept"', $_ENV['SPL_TEST_INNER']);
-        $this->assertSame('kept', Env::get('SPL_TEST_INNER'));
-        $this->assertSame('', Env::get('SPL_TEST_EMPTY_QUOTES'));
-        $this->assertSame('"unterminated', Env::get('SPL_TEST_UNTERMINATED'));
-        $this->assertSame('"a"b', Env::get('SPL_TEST_TRAILING'));
+        self::assertSame('"kept"', $_ENV['SPL_TEST_INNER']);
+        self::assertSame('kept', Env::get('SPL_TEST_INNER'));
+        self::assertSame('', Env::get('SPL_TEST_EMPTY_QUOTES'));
+        self::assertSame('"unterminated', Env::get('SPL_TEST_UNTERMINATED'));
+        self::assertSame('"a"b', Env::get('SPL_TEST_TRAILING'));
     }
 
     public function testLoadInterpolatesOnlyOutsideSingleQuotes(): void {
@@ -206,8 +206,8 @@ final class EnvTest extends TestCase {
 
         Env::load($this->file);
 
-        $this->assertSame('${SPL_TEST_STRING}', Env::get('SPL_TEST_SINGLE'));
-        $this->assertSame('hello there', Env::get('SPL_TEST_DOUBLE'));
+        self::assertSame('${SPL_TEST_STRING}', Env::get('SPL_TEST_SINGLE'));
+        self::assertSame('hello there', Env::get('SPL_TEST_DOUBLE'));
     }
 
     public function testLoadSkipsLinesWithoutAssignment(): void {
@@ -220,9 +220,9 @@ final class EnvTest extends TestCase {
 
         Env::load($this->file);
 
-        $this->assertSame('loaded', Env::get('SPL_TEST_AFTER'));
-        $this->assertArrayNotHasKey('NOT_AN_ASSIGNMENT', $_ENV);
-        $this->assertArrayNotHasKey('', $_ENV);
+        self::assertSame('loaded', Env::get('SPL_TEST_AFTER'));
+        self::assertArrayNotHasKey('NOT_AN_ASSIGNMENT', $_ENV);
+        self::assertArrayNotHasKey('', $_ENV);
     }
 
     public function testLoadHandlesWindowsLineEndings(): void {
@@ -230,8 +230,8 @@ final class EnvTest extends TestCase {
 
         Env::load($this->file);
 
-        $this->assertSame('value', Env::get('SPL_TEST_CRLF'));
-        $this->assertSame('plain', Env::get('SPL_TEST_CRLF_PLAIN'));
+        self::assertSame('value', Env::get('SPL_TEST_CRLF'));
+        self::assertSame('plain', Env::get('SPL_TEST_CRLF_PLAIN'));
     }
 
     public function testLoadThrowsForUndefinedReference(): void {
@@ -253,7 +253,7 @@ final class EnvTest extends TestCase {
 
         try {
             Env::load($this->file);
-            $this->fail('Expected RuntimeException');
+            self::fail('Expected RuntimeException');
         }
         catch (RuntimeException $e) {
             $frames = [];
@@ -263,11 +263,11 @@ final class EnvTest extends TestCase {
                 }
             }
 
-            $this->assertSame(['interpolate', 'parseValue'], array_keys($frames));
+            self::assertSame(['interpolate', 'parseValue'], array_keys($frames));
             foreach ($frames as $args) {
-                $this->assertInstanceOf(SensitiveParameterValue::class, $args[0] ?? null);
+                self::assertInstanceOf(SensitiveParameterValue::class, $args[0] ?? null);
             }
-            $this->assertStringNotContainsString('user:se', $e->getTraceAsString());
+            self::assertStringNotContainsString('user:se', $e->getTraceAsString());
         }
     }
 
@@ -279,11 +279,11 @@ final class EnvTest extends TestCase {
         $_ENV['SPL_TEST_RAW_MISMATCHED'] = '"half\'';
         putenv('SPL_TEST_PUTENV="from process"');
 
-        $this->assertSame('sqlite://localhost/db/app.db', Env::get('SPL_TEST_RAW'));
-        $this->assertSame('My App', Env::get('SPL_TEST_RAW_SINGLE'));
-        $this->assertTrue(Env::get('SPL_TEST_RAW_TRUE'));
-        $this->assertSame('"half\'', Env::get('SPL_TEST_RAW_MISMATCHED'));
-        $this->assertSame('from process', Env::get('SPL_TEST_PUTENV'));
+        self::assertSame('sqlite://localhost/db/app.db', Env::get('SPL_TEST_RAW'));
+        self::assertSame('My App', Env::get('SPL_TEST_RAW_SINGLE'));
+        self::assertTrue(Env::get('SPL_TEST_RAW_TRUE'));
+        self::assertSame('"half\'', Env::get('SPL_TEST_RAW_MISMATCHED'));
+        self::assertSame('from process', Env::get('SPL_TEST_PUTENV'));
     }
 
     /**

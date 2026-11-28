@@ -15,6 +15,7 @@ parameters:
     # Paths to analyze
     paths:
         - src
+        - tests
     
     # Paths to exclude
     excludePaths:
@@ -58,3 +59,7 @@ includes:
     
     # Enable strict rules
     - vendor/phpstan/phpstan-strict-rules/rules.neon
+
+    # PHPUnit-aware types (assertions narrow types, mocks) and PHPUnit rules
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon

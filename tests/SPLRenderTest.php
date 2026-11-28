@@ -30,7 +30,7 @@ final class SPLRenderTest extends TestCase {
 
         SPL::init($this->root, false);
 
-        $this->assertSame('Hello World', SPL::render('hello.html', ['name' => 'World']));
+        self::assertSame('Hello World', SPL::render('hello.html', ['name' => 'World']));
     }
 
     #[RunInSeparateProcess]
@@ -40,7 +40,7 @@ final class SPLRenderTest extends TestCase {
 
         SPL::init($this->root, false);
 
-        $this->assertSame('Default World', SPL::render('hello.html', ['name' => 'World']));
+        self::assertSame('Default World', SPL::render('hello.html', ['name' => 'World']));
     }
 
     #[RunInSeparateProcess]

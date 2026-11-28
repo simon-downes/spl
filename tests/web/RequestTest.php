@@ -46,10 +46,10 @@ final class RequestTest extends TestCase {
 
         $request = Request::fromGlobals();
 
-        $this->assertSame('GET', $request->getMethod());
-        $this->assertSame('/users', $request->getPath());
-        $this->assertSame('', $request->getHost());
-        $this->assertNull($request->lookup('page'));
+        self::assertSame('GET', $request->getMethod());
+        self::assertSame('/users', $request->getPath());
+        self::assertSame('', $request->getHost());
+        self::assertNull($request->lookup('page'));
     }
 
     public function testFromGlobalsParsesQueryString(): void {
@@ -61,17 +61,17 @@ final class RequestTest extends TestCase {
 
         $request = Request::fromGlobals();
 
-        $this->assertSame('/search', $request->getPath());
-        $this->assertSame('1', $request->lookup('a'));
-        $this->assertSame(['2'], $request->lookup('b'));
+        self::assertSame('/search', $request->getPath());
+        self::assertSame('1', $request->lookup('a'));
+        self::assertSame(['2'], $request->lookup('b'));
     }
 
     public function testFromGlobalsHostFallsBackToServerName(): void {
         $this->setServer(['REQUEST_URI' => '/', 'SERVER_NAME' => 'server.local']);
-        $this->assertSame('server.local', Request::fromGlobals()->getHost());
+        self::assertSame('server.local', Request::fromGlobals()->getHost());
 
         $this->setServer(['REQUEST_URI' => '/', 'SERVER_NAME' => 'server.local', 'HTTP_HOST' => 'example.com']);
-        $this->assertSame('example.com', Request::fromGlobals()->getHost());
+        self::assertSame('example.com', Request::fromGlobals()->getHost());
     }
 
     /**
@@ -98,7 +98,7 @@ final class RequestTest extends TestCase {
     public function testFromGlobalsPath(?string $uri, string $expected): void {
         $this->setServer($uri === null ? [] : ['REQUEST_URI' => $uri]);
 
-        $this->assertSame($expected, Request::fromGlobals()->getPath());
+        self::assertSame($expected, Request::fromGlobals()->getPath());
     }
 
     public function testFromGlobalsReadsHeadersPostAndCookies(): void {
@@ -113,10 +113,10 @@ final class RequestTest extends TestCase {
 
         $request = Request::fromGlobals();
 
-        $this->assertSame('POST', $request->getMethod());
-        $this->assertSame('k', $request->getHeader('x-api-key'));
-        $this->assertSame(['name' => 'Ann'], $request->getBody());
-        $this->assertSame('abc', $request->getCookie('session'));
+        self::assertSame('POST', $request->getMethod());
+        self::assertSame('k', $request->getHeader('x-api-key'));
+        self::assertSame(['name' => 'Ann'], $request->getBody());
+        self::assertSame('abc', $request->getCookie('session'));
     }
 
     public function testFromGlobalsReadsUnprefixedContentHeaders(): void {
@@ -130,8 +130,8 @@ final class RequestTest extends TestCase {
 
         $request = Request::fromGlobals();
 
-        $this->assertSame('application/json; charset=utf-8', $request->getHeader('content-type'));
-        $this->assertSame('7', $request->getHeader('content-length'));
+        self::assertSame('application/json; charset=utf-8', $request->getHeader('content-type'));
+        self::assertSame('7', $request->getHeader('content-length'));
     }
 
     public function testFromGlobalsPrefersHttpContentHeaders(): void {
@@ -145,8 +145,8 @@ final class RequestTest extends TestCase {
 
         $request = Request::fromGlobals();
 
-        $this->assertSame('application/json', $request->getHeader('content-type'));
-        $this->assertSame('2', $request->getHeader('content-length'));
+        self::assertSame('application/json', $request->getHeader('content-type'));
+        self::assertSame('2', $request->getHeader('content-length'));
     }
 
     private function makeRequest(): Request {
@@ -165,36 +165,36 @@ final class RequestTest extends TestCase {
     public function testGetters(): void {
         $request = $this->makeRequest();
 
-        $this->assertSame('POST', $request->getMethod());
-        $this->assertSame('example.com', $request->getHost());
-        $this->assertSame('/users', $request->getPath());
-        $this->assertSame('203.0.113.5', $request->getSourceIP());
-        $this->assertSame(['name' => 'from-body', 'email' => 'user@example.com'], $request->getBody());
+        self::assertSame('POST', $request->getMethod());
+        self::assertSame('example.com', $request->getHost());
+        self::assertSame('/users', $request->getPath());
+        self::assertSame('203.0.113.5', $request->getSourceIP());
+        self::assertSame(['name' => 'from-body', 'email' => 'user@example.com'], $request->getBody());
     }
 
     public function testHeadersAreCaseInsensitive(): void {
         $request = $this->makeRequest();
 
-        $this->assertSame('abc', $request->getHeader('x-custom-header'));
-        $this->assertSame('abc', $request->getHeader('X-CUSTOM-HEADER'));
-        $this->assertSame('application/x-www-form-urlencoded', $request->getHeader('content-type'));
-        $this->assertSame('', $request->getHeader('authorization'));
+        self::assertSame('abc', $request->getHeader('x-custom-header'));
+        self::assertSame('abc', $request->getHeader('X-CUSTOM-HEADER'));
+        self::assertSame('application/x-www-form-urlencoded', $request->getHeader('content-type'));
+        self::assertSame('', $request->getHeader('authorization'));
     }
 
     public function testCookies(): void {
         $request = $this->makeRequest();
 
-        $this->assertSame('xyz', $request->getCookie('session'));
-        $this->assertSame('', $request->getCookie('missing'));
+        self::assertSame('xyz', $request->getCookie('session'));
+        self::assertSame('', $request->getCookie('missing'));
     }
 
     public function testLookupChecksQueryThenBodyThenDefault(): void {
         $request = $this->makeRequest();
 
-        $this->assertSame('2', $request->lookup('page'));
-        $this->assertSame('from-query', $request->lookup('name'));
-        $this->assertSame('user@example.com', $request->lookup('email'));
-        $this->assertSame('default', $request->lookup('missing', 'default'));
+        self::assertSame('2', $request->lookup('page'));
+        self::assertSame('from-query', $request->lookup('name'));
+        self::assertSame('user@example.com', $request->lookup('email'));
+        self::assertSame('default', $request->lookup('missing', 'default'));
     }
 
     public function testJsonBodyIsDecoded(): void {
@@ -206,8 +206,8 @@ final class RequestTest extends TestCase {
             headers: ['Content-Type' => 'application/json'],
         );
 
-        $this->assertSame(['name' => 'John', 'tags' => ['a', 'b']], $request->getBody());
-        $this->assertSame('John', $request->lookup('name'));
+        self::assertSame(['name' => 'John', 'tags' => ['a', 'b']], $request->getBody());
+        self::assertSame('John', $request->lookup('name'));
     }
 
     /**
@@ -232,19 +232,19 @@ final class RequestTest extends TestCase {
     public function testJsonBodyIsDetectedByMediaType(string $content_type): void {
         $request = $this->makeJsonRequest('{"a":1}', $content_type);
 
-        $this->assertSame(['a' => 1], $request->getBody());
+        self::assertSame(['a' => 1], $request->getBody());
     }
 
     public function testNonJsonBodyIsLeftAsString(): void {
         $request = $this->makeJsonRequest('{"a":1}', 'text/plain');
 
-        $this->assertSame('{"a":1}', $request->getBody());
+        self::assertSame('{"a":1}', $request->getBody());
     }
 
     public function testArrayBodyIsNotDecoded(): void {
         $request = new Request('POST', 'example.com', '/api', body: ['a' => '1'], headers: ['Content-Type' => 'application/json']);
 
-        $this->assertSame(['a' => '1'], $request->getBody());
+        self::assertSame(['a' => '1'], $request->getBody());
     }
 
     /**
@@ -265,8 +265,8 @@ final class RequestTest extends TestCase {
     public function testValidJsonBodyIsDecodedOnce(string $body, mixed $expected): void {
         $request = $this->makeJsonRequest($body);
 
-        $this->assertSame($expected, $request->getBody());
-        $this->assertSame($expected, $request->getBody());
+        self::assertSame($expected, $request->getBody());
+        self::assertSame($expected, $request->getBody());
     }
 
     /**
@@ -287,9 +287,9 @@ final class RequestTest extends TestCase {
         // API clients often send a JSON content-type on every request, including bodiless ones
         $request = new Request($method, 'example.com', '/list', query: ['page' => '2'], body: $body, headers: ['Content-Type' => 'application/json']);
 
-        $this->assertSame(10, $request->lookup('limit', 10));
-        $this->assertSame('2', $request->lookup('page'));
-        $this->assertSame($body, $request->getBody());
+        self::assertSame(10, $request->lookup('limit', 10));
+        self::assertSame('2', $request->lookup('page'));
+        self::assertSame($body, $request->getBody());
     }
 
     /**
@@ -311,11 +311,11 @@ final class RequestTest extends TestCase {
 
         try {
             $request->getBody();
-            $this->fail('Expected WebException');
+            self::fail('Expected WebException');
         }
         catch (WebException $e) {
-            $this->assertSame(400, $e->getCode());
-            $this->assertStringStartsWith('Invalid JSON request body', $e->getMessage());
+            self::assertSame(400, $e->getCode());
+            self::assertStringStartsWith('Invalid JSON request body', $e->getMessage());
         }
 
         // and keeps failing on later calls
@@ -327,24 +327,24 @@ final class RequestTest extends TestCase {
     public function testLookupOfQueryKeyDoesNotReadBadJsonBody(): void {
         $request = $this->makeJsonRequest('{bad', query: ['page' => '2']);
 
-        $this->assertSame('2', $request->lookup('page'));
+        self::assertSame('2', $request->lookup('page'));
     }
 
     public function testLookupOnScalarJsonBodyReturnsDefault(): void {
         $request = $this->makeJsonRequest('"abc"');
 
-        $this->assertSame('none', $request->lookup('name', 'none'));
+        self::assertSame('none', $request->lookup('name', 'none'));
     }
 
     public function testAttributes(): void {
         $request = $this->makeRequest();
 
-        $this->assertNull($request->getAttribute('user'));
-        $this->assertSame('guest', $request->getAttribute('user', 'guest'));
+        self::assertNull($request->getAttribute('user'));
+        self::assertSame('guest', $request->getAttribute('user', 'guest'));
 
         $request->setAttribute('user', 'alice');
 
-        $this->assertSame('alice', $request->getAttribute('user'));
+        self::assertSame('alice', $request->getAttribute('user'));
     }
 
 }

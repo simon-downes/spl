@@ -2,10 +2,12 @@
 
 namespace spl\tests;
 
+use Closure;
 use InvalidArgumentException;
 use JsonException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionClassConstant;
 use RuntimeException;
 use spl\Http;
 use spl\HttpResponse;
@@ -60,7 +62,7 @@ final class HttpTest extends TestCase {
 
     #[DataProvider('statusLineProvider')]
     public function testParseStatusLine(string $line, array $expected): void {
-        $this->assertSame($expected, Http::parse_status_line($line));
+        self::assertSame($expected, Http::parse_status_line($line));
     }
 
     public function testParseStatusLineRejectsInvalidLine(): void {
@@ -72,7 +74,7 @@ final class HttpTest extends TestCase {
 
         $parsed = Http::parse_headers("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nX-A: 1\r\nx-a: 2\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\n\r\n");
 
-        $this->assertSame(
+        self::assertSame(
             [
                 'http'         => ['http_version' => '1.1', 'status_code' => 200, 'status_message' => 'OK'],
                 'content-type' => 'text/html',
@@ -85,21 +87,20 @@ final class HttpTest extends TestCase {
     }
 
     public function testParseHeadersSkipsLinesWithoutColon(): void {
-        $this->assertSame(['a' => 'b'], Http::parse_headers(['A: b', 'garbage']));
+        self::assertSame(['a' => 'b'], Http::parse_headers(['A: b', 'garbage']));
     }
 
     public function testGetReturnsTypedResponseWithRawBody(): void {
 
         $response = Http::get(self::url('router', '/json'));
 
-        $this->assertInstanceOf(HttpResponse::class, $response);
-        $this->assertSame('1.1', $response->http_version);
-        $this->assertSame(200, $response->status_code);
-        $this->assertSame('OK', $response->status_message);
-        $this->assertSame('application/json', $response->headers['content-type']);
-        $this->assertSame('{"name":"spl","items":[1,2]}', $response->body);
-        $this->assertSame(['name' => 'spl', 'items' => [1, 2]], $response->json());
-        $this->assertTrue($response->ok());
+        self::assertSame('1.1', $response->http_version);
+        self::assertSame(200, $response->status_code);
+        self::assertSame('OK', $response->status_message);
+        self::assertSame('application/json', $response->headers['content-type']);
+        self::assertSame('{"name":"spl","items":[1,2]}', $response->body);
+        self::assertSame(['name' => 'spl', 'items' => [1, 2]], $response->json());
+        self::assertTrue($response->ok());
 
     }
 
@@ -107,10 +108,10 @@ final class HttpTest extends TestCase {
 
         $headers = Http::get(self::url('router', '/headers'))->headers;
 
-        $this->assertSame('hello', $headers['x-custom']);
-        $this->assertSame('one,two', $headers['x-multi']);
-        $this->assertSame(['a=1', 'b=2'], $headers['set-cookie']);
-        $this->assertArrayNotHasKey('http', $headers);
+        self::assertSame('hello', $headers['x-custom']);
+        self::assertSame('one,two', $headers['x-multi']);
+        self::assertSame(['a=1', 'b=2'], $headers['set-cookie']);
+        self::assertArrayNotHasKey('http', $headers);
 
     }
 
@@ -118,8 +119,8 @@ final class HttpTest extends TestCase {
 
         $response = Http::get(self::url('router', '/empty'));
 
-        $this->assertSame(204, $response->status_code);
-        $this->assertSame('', $response->body);
+        self::assertSame(204, $response->status_code);
+        self::assertSame('', $response->body);
 
     }
 
@@ -127,9 +128,9 @@ final class HttpTest extends TestCase {
 
         $response = Http::head(self::url('router', '/json'));
 
-        $this->assertSame(200, $response->status_code);
-        $this->assertSame('application/json', $response->headers['content-type']);
-        $this->assertSame('', $response->body);
+        self::assertSame(200, $response->status_code);
+        self::assertSame('application/json', $response->headers['content-type']);
+        self::assertSame('', $response->body);
 
     }
 
@@ -140,10 +141,10 @@ final class HttpTest extends TestCase {
 
         $response = Http::post(self::url('continue', '/upload'), ['Content-Type: text/plain', 'Expect: 100-continue'], $body);
 
-        $this->assertSame(201, $response->status_code);
-        $this->assertSame('Created', $response->status_message);
-        $this->assertSame('yes', $response->headers['x-final']);
-        $this->assertSame((string) strlen($body), $response->body);
+        self::assertSame(201, $response->status_code);
+        self::assertSame('Created', $response->status_message);
+        self::assertSame('yes', $response->headers['x-final']);
+        self::assertSame((string) strlen($body), $response->body);
 
     }
 
@@ -151,23 +152,23 @@ final class HttpTest extends TestCase {
 
         $response = Http::post(self::url('router', '/echo'), ['Content-Type: text/plain'], 'hello');
 
-        $this->assertSame(['method' => 'POST', 'content_type' => 'text/plain', 'body' => 'hello'], $response->json());
+        self::assertSame(['method' => 'POST', 'content_type' => 'text/plain', 'body' => 'hello'], $response->json());
 
     }
 
     public function testDeleteUsesCustomMethod(): void {
-        $this->assertSame('DELETE', Http::delete(self::url('router', '/echo'))->json()['method']);
+        self::assertSame('DELETE', Http::delete(self::url('router', '/echo'))->json()['method']);
     }
 
     public function testOptionsUsesCustomMethod(): void {
-        $this->assertSame('OPTIONS', Http::options(self::url('router', '/echo'))->json()['method']);
+        self::assertSame('OPTIONS', Http::options(self::url('router', '/echo'))->json()['method']);
     }
 
     public function testGetWithBodyKeepsGetMethod(): void {
 
         $response = Http::request('get', self::url('router', '/echo'), ['Content-Type: text/plain'], 'query');
 
-        $this->assertSame(['method' => 'GET', 'content_type' => 'text/plain', 'body' => 'query'], $response->json());
+        self::assertSame(['method' => 'GET', 'content_type' => 'text/plain', 'body' => 'query'], $response->json());
 
     }
 
@@ -184,7 +185,10 @@ final class HttpTest extends TestCase {
     }
 
     public function testDefaults(): void {
-        $this->assertSame(['connect_timeout' => 10, 'timeout' => 30, 'follow_redirects' => false], Http::DEFAULTS);
+        // read at run time: PHPStan knows the constant's value and would call the comparison always true
+        $defaults = (new ReflectionClassConstant(Http::class, 'DEFAULTS'))->getValue();
+
+        self::assertSame(['connect_timeout' => 10, 'timeout' => 30, 'follow_redirects' => false], $defaults);
     }
 
     public static function invalidOptionsProvider(): array {
@@ -224,14 +228,14 @@ final class HttpTest extends TestCase {
 
         try {
             Http::get($url, options: ['timeout' => 1]);
-            $this->fail('Expected the request to time out');
+            self::fail('Expected the request to time out');
         }
         catch (RuntimeException $e) {
-            $this->assertSame(CURLE_OPERATION_TIMEDOUT, $e->getCode());
-            $this->assertStringStartsWith('Curl error: ', $e->getMessage());
+            self::assertSame(CURLE_OPERATION_TIMEDOUT, $e->getCode());
+            self::assertStringStartsWith('Curl error: ', $e->getMessage());
         }
 
-        $this->assertLessThan(2.0, microtime(true) - $start);
+        self::assertLessThan(2.0, microtime(true) - $start);
 
     }
 
@@ -249,13 +253,13 @@ final class HttpTest extends TestCase {
 
         try {
             $http::get($url);
-            $this->fail('Expected the request to time out');
+            self::fail('Expected the request to time out');
         }
         catch (RuntimeException $e) {
-            $this->assertSame(CURLE_OPERATION_TIMEDOUT, $e->getCode());
+            self::assertSame(CURLE_OPERATION_TIMEDOUT, $e->getCode());
         }
 
-        $this->assertLessThan(2.0, microtime(true) - $start);
+        self::assertLessThan(2.0, microtime(true) - $start);
 
     }
 
@@ -263,9 +267,9 @@ final class HttpTest extends TestCase {
 
         $response = Http::get(self::url('router', '/redirect'));
 
-        $this->assertSame(302, $response->status_code);
-        $this->assertSame('/json', $response->headers['location']);
-        $this->assertSame('yes', $response->headers['x-redirect']);
+        self::assertSame(302, $response->status_code);
+        self::assertSame('/json', $response->headers['location']);
+        self::assertSame('yes', $response->headers['x-redirect']);
 
     }
 
@@ -273,11 +277,11 @@ final class HttpTest extends TestCase {
 
         $response = Http::get(self::url('router', '/redirect'), options: ['follow_redirects' => true]);
 
-        $this->assertSame(200, $response->status_code);
-        $this->assertSame('application/json', $response->headers['content-type']);
-        $this->assertArrayNotHasKey('location', $response->headers);
-        $this->assertArrayNotHasKey('x-redirect', $response->headers);
-        $this->assertSame(['name' => 'spl', 'items' => [1, 2]], $response->json());
+        self::assertSame(200, $response->status_code);
+        self::assertSame('application/json', $response->headers['content-type']);
+        self::assertArrayNotHasKey('location', $response->headers);
+        self::assertArrayNotHasKey('x-redirect', $response->headers);
+        self::assertSame(['name' => 'spl', 'items' => [1, 2]], $response->json());
 
     }
 
@@ -294,7 +298,7 @@ final class HttpTest extends TestCase {
 
         $response = Http::post(self::url('router', '/see-other'), ['Content-Type: text/plain'], 'hello', ['follow_redirects' => true]);
 
-        $this->assertSame('GET', $response->json()['method']);
+        self::assertSame('GET', $response->json()['method']);
 
     }
 
@@ -307,7 +311,7 @@ final class HttpTest extends TestCase {
 
         $response = Http::put(self::url('router', "/r{$status}"), ['Content-Type: text/plain'], 'payload', ['follow_redirects' => true]);
 
-        $this->assertSame(['method' => 'PUT', 'content_type' => 'text/plain', 'body' => 'payload'], $response->json());
+        self::assertSame(['method' => 'PUT', 'content_type' => 'text/plain', 'body' => 'payload'], $response->json());
 
     }
 
@@ -325,8 +329,8 @@ final class HttpTest extends TestCase {
 
         $response = Http::post(self::url('router', "/r{$status}"), ['Content-Type: text/plain'], 'payload', ['follow_redirects' => true]);
 
-        $this->assertSame($method, $response->json()['method']);
-        $this->assertSame($body, $response->json()['body']);
+        self::assertSame($method, $response->json()['method']);
+        self::assertSame($body, $response->json()['body']);
 
     }
 
@@ -337,26 +341,29 @@ final class HttpTest extends TestCase {
 
         try {
             Http::get($url, options: ['follow_redirects' => true]);
-            $this->fail('Expected the ftp:// redirect to be rejected');
+            self::fail('Expected the ftp:// redirect to be rejected');
         }
         catch (RuntimeException $e) {
-            $this->assertSame(CURLE_UNSUPPORTED_PROTOCOL, $e->getCode());
+            self::assertSame(CURLE_UNSUPPORTED_PROTOCOL, $e->getCode());
         }
 
-        $this->assertLessThan(1.0, microtime(true) - $start);
+        self::assertLessThan(1.0, microtime(true) - $start);
 
     }
 
     public static function multipartMethodProvider(): array {
-        return ['post' => ['post', 'POST'], 'put' => ['put', 'PUT']];
+        return ['post' => [Http::post(...), 'POST'], 'put' => [Http::put(...), 'PUT']];
     }
 
+    /**
+     * @param Closure(string, list<string>, array<string, string>): HttpResponse $send
+     */
     #[DataProvider('multipartMethodProvider')]
-    public function testArrayBodyIsSentAsMultipart(string $helper, string $method): void {
+    public function testArrayBodyIsSentAsMultipart(Closure $send, string $method): void {
 
-        $response = Http::$helper(self::url('router', '/form'), [], ['name' => 'spl', 'n' => '1']);
+        $response = $send(self::url('router', '/form'), [], ['name' => 'spl', 'n' => '1']);
 
-        $this->assertSame(
+        self::assertSame(
             ['method' => $method, 'content_type' => 'multipart/form-data', 'fields' => ['name' => 'spl', 'n' => '1']],
             $response->json(),
         );
@@ -367,7 +374,7 @@ final class HttpTest extends TestCase {
 
         $response = Http::post(self::url('router', '/echo'), options: ['json' => ['a' => 1, 'b' => [true, null]]]);
 
-        $this->assertSame(
+        self::assertSame(
             ['method' => 'POST', 'content_type' => 'application/json', 'body' => '{"a":1,"b":[true,null]}'],
             $response->json(),
         );
@@ -378,7 +385,7 @@ final class HttpTest extends TestCase {
 
         $response = Http::put(self::url('router', '/echo'), ['content-type: application/vnd.x+json'], options: ['json' => ['a' => 1]]);
 
-        $this->assertSame(
+        self::assertSame(
             ['method' => 'PUT', 'content_type' => 'application/vnd.x+json', 'body' => '{"a":1}'],
             $response->json(),
         );
@@ -390,7 +397,7 @@ final class HttpTest extends TestCase {
         // a header with leading whitespace isn't a Content-Type header, so the json default applies
         $response = Http::post(self::url('router', '/echo'), [' Content-Type: text/x'], options: ['json' => ['a' => 1]]);
 
-        $this->assertSame('application/json', $response->json()['content_type']);
+        self::assertSame('application/json', $response->json()['content_type']);
 
     }
 

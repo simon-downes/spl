@@ -6,6 +6,7 @@ use Error;
 use JsonException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use spl\HttpResponse;
 
 final class HttpResponseTest extends TestCase {
@@ -24,15 +25,15 @@ final class HttpResponseTest extends TestCase {
 
     #[DataProvider('okProvider')]
     public function testOk(int $status, bool $expected): void {
-        $this->assertSame($expected, self::response($status)->ok());
+        self::assertSame($expected, self::response($status)->ok());
     }
 
     public function testJsonDecodesBodyToArrays(): void {
-        $this->assertSame(['a' => ['b' => 1]], self::response(200, '{"a":{"b":1}}')->json());
+        self::assertSame(['a' => ['b' => 1]], self::response(200, '{"a":{"b":1}}')->json());
     }
 
     public function testJsonDecodesScalars(): void {
-        $this->assertSame('text', self::response(200, '"text"')->json());
+        self::assertSame('text', self::response(200, '"text"')->json());
     }
 
     public function testJsonThrowsOnInvalidBody(): void {
@@ -51,7 +52,8 @@ final class HttpResponseTest extends TestCase {
 
         $this->expectException(Error::class);
 
-        $response->body = 'changed';
+        // through reflection, as a direct assignment is already a static analysis error
+        (new ReflectionProperty(HttpResponse::class, 'body'))->setValue($response, 'changed');
 
     }
 

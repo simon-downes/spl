@@ -35,10 +35,10 @@ final class AppTest extends TestCase {
     private function assertMethodNotAllowed(string $path, string $method): void {
         try {
             TestableApp::dispatchRequest($this->request($method, $path));
-            $this->fail("Expected 405 for {$method} {$path}");
+            self::fail("Expected 405 for {$method} {$path}");
         }
         catch (WebException $e) {
-            $this->assertSame(405, $e->getCode());
+            self::assertSame(405, $e->getCode());
         }
     }
 
@@ -47,7 +47,7 @@ final class AppTest extends TestCase {
     public function testSingleMethodPrefix(): void {
         TestableApp::add(['GET:/x' => fn(Request $r) => 'x']);
 
-        $this->assertSame('x', TestableApp::dispatchRequest($this->request('GET', '/x'))->getBody());
+        self::assertSame('x', TestableApp::dispatchRequest($this->request('GET', '/x'))->getBody());
         $this->assertMethodNotAllowed('/x', 'POST');
     }
 
@@ -65,8 +65,8 @@ final class AppTest extends TestCase {
     public function testMultiMethodPrefix(string $key): void {
         TestableApp::add([$key => fn(Request $r) => $r->getMethod()]);
 
-        $this->assertSame('GET', TestableApp::dispatchRequest($this->request('GET', '/x'))->getBody());
-        $this->assertSame('POST', TestableApp::dispatchRequest($this->request('POST', '/x'))->getBody());
+        self::assertSame('GET', TestableApp::dispatchRequest($this->request('GET', '/x'))->getBody());
+        self::assertSame('POST', TestableApp::dispatchRequest($this->request('POST', '/x'))->getBody());
         $this->assertMethodNotAllowed('/x', 'PUT');
     }
 
@@ -75,20 +75,20 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('POST', '/api/users'));
 
-        $this->assertSame('{"ok":true}', $response->getBody());
+        self::assertSame('{"ok":true}', $response->getBody());
     }
 
     public function testPathMayContainColons(): void {
         TestableApp::add(['GET:/a:b' => fn(Request $r) => 'x']);
 
-        $this->assertSame('x', TestableApp::dispatchRequest($this->request('GET', '/a:b'))->getBody());
+        self::assertSame('x', TestableApp::dispatchRequest($this->request('GET', '/a:b'))->getBody());
     }
 
     public function testSamePathWithDifferentMethodsIsMerged(): void {
         TestableApp::add(['GET:/x' => fn(Request $r) => 'get', 'POST:/x' => fn(Request $r) => 'post']);
 
-        $this->assertSame('get', TestableApp::dispatchRequest($this->request('GET', '/x'))->getBody());
-        $this->assertSame('post', TestableApp::dispatchRequest($this->request('POST', '/x'))->getBody());
+        self::assertSame('get', TestableApp::dispatchRequest($this->request('GET', '/x'))->getBody());
+        self::assertSame('post', TestableApp::dispatchRequest($this->request('POST', '/x'))->getBody());
     }
 
     /**
@@ -134,7 +134,7 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', '/users/42/posts'));
 
-        $this->assertSame('42:posts', $response->getBody());
+        self::assertSame('42:posts', $response->getBody());
     }
 
     public function testNamedGroupIsPassedAsNamedArgument(): void {
@@ -142,7 +142,7 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', '/users/42'));
 
-        $this->assertSame('user 42', $response->getBody());
+        self::assertSame('user 42', $response->getBody());
     }
 
     public function testInvokableClassHandlerGetsNamedArgument(): void {
@@ -150,7 +150,7 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', '/users/42'));
 
-        $this->assertSame('user 42', $response->getBody());
+        self::assertSame('user 42', $response->getBody());
     }
 
     public function testNamedGroupsAreMatchedByNameNotPosition(): void {
@@ -158,7 +158,7 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', '/p/second/first'));
 
-        $this->assertSame('a=first b=second', $response->getBody());
+        self::assertSame('a=first b=second', $response->getBody());
     }
 
     public function testOnlyNamedGroupsArePassedWhenMixed(): void {
@@ -166,7 +166,7 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', '/users/42'));
 
-        $this->assertSame('{"id":"42"}', $response->getBody());
+        self::assertSame('{"id":"42"}', $response->getBody());
     }
 
     /**
@@ -185,7 +185,7 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', $path));
 
-        $this->assertSame($json, $response->getBody());
+        self::assertSame($json, $response->getBody());
     }
 
     public function testUnmatchedNamedGroupUsesHandlerDefault(): void {
@@ -193,7 +193,7 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', '/p/x'));
 
-        $this->assertSame('a=none b=x', $response->getBody());
+        self::assertSame('a=none b=x', $response->getBody());
     }
 
     /**
@@ -215,7 +215,7 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', $path));
 
-        $this->assertSame($json, $response->getBody());
+        self::assertSame($json, $response->getBody());
     }
 
     public function testNamedGroupWithoutMatchingParameterSurfacesPhpError(): void {
@@ -246,10 +246,10 @@ final class AppTest extends TestCase {
         $get  = TestableApp::dispatchRequest($this->request('GET', '/x'));
         $head = TestableApp::dispatchRequest($this->request('HEAD', '/x'));
 
-        $this->assertSame($get->getStatus(), $head->getStatus());
-        $this->assertSame($get->getHeaders(), $head->getHeaders());
+        self::assertSame($get->getStatus(), $head->getStatus());
+        self::assertSame($get->getHeaders(), $head->getHeaders());
         // compared as a string so the assertion doesn't depend on the header value's type
-        $this->assertSame('12', (string) $head->getHeader('content-length'));
+        self::assertSame('12', (string) $head->getHeader('content-length'));
     }
 
     public function testHeadIsNotAllowedWithoutGet(): void {
@@ -261,7 +261,7 @@ final class AppTest extends TestCase {
     public function testExplicitHeadHandlerWins(): void {
         TestableApp::add(['GET:/x' => fn(Request $r) => 'get', 'HEAD:/x' => fn(Request $r) => 'head']);
 
-        $this->assertSame('head', TestableApp::dispatchRequest($this->request('HEAD', '/x'))->getBody());
+        self::assertSame('head', TestableApp::dispatchRequest($this->request('HEAD', '/x'))->getBody());
     }
 
     public function testRespondSendsBodyForGet(): void {
@@ -301,9 +301,9 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', '/x'));
 
-        $this->assertSame(200, $response->getStatus()['code']);
-        $this->assertSame('text/html; charset=UTF-8', $response->getHeader('content-type'));
-        $this->assertSame('<p>hi</p>', $response->getBody());
+        self::assertSame(200, $response->getStatus()['code']);
+        self::assertSame('text/html; charset=UTF-8', $response->getHeader('content-type'));
+        self::assertSame('<p>hi</p>', $response->getBody());
     }
 
     public function testArrayReturnBecomesJson(): void {
@@ -311,16 +311,16 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', '/x'));
 
-        $this->assertSame(200, $response->getStatus()['code']);
-        $this->assertSame('application/json; charset=UTF-8', $response->getHeader('content-type'));
-        $this->assertSame('{"a":1}', $response->getBody());
+        self::assertSame(200, $response->getStatus()['code']);
+        self::assertSame('application/json; charset=UTF-8', $response->getHeader('content-type'));
+        self::assertSame('{"a":1}', $response->getBody());
     }
 
     public function testResponseReturnIsUsedAsIs(): void {
         $created = Response::text('made', 201);
         TestableApp::add(['GET:/x' => fn(Request $r) => $created]);
 
-        $this->assertSame($created, TestableApp::dispatchRequest($this->request('GET', '/x')));
+        self::assertSame($created, TestableApp::dispatchRequest($this->request('GET', '/x')));
     }
 
     public function testNullReturnBecomesNoContent(): void {
@@ -328,10 +328,10 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', '/x'));
 
-        $this->assertSame(['code' => 204, 'message' => 'No Content'], $response->getStatus());
-        $this->assertSame('', $response->getBody());
-        $this->assertNull($response->getHeader('content-type'));
-        $this->assertNull($response->getHeader('content-length'));
+        self::assertSame(['code' => 204, 'message' => 'No Content'], $response->getStatus());
+        self::assertSame('', $response->getBody());
+        self::assertNull($response->getHeader('content-type'));
+        self::assertNull($response->getHeader('content-length'));
     }
 
     /**
@@ -345,7 +345,7 @@ final class AppTest extends TestCase {
 
         TestableApp::respondTo($request, TestableApp::dispatchRequest($request));
 
-        $this->assertSame('', ini_get('default_mimetype'));
+        self::assertSame('', ini_get('default_mimetype'));
     }
 
     #[RunInSeparateProcess]
@@ -354,7 +354,7 @@ final class AppTest extends TestCase {
 
         TestableApp::respondTo($this->request('GET', '/x'), Response::html('hello'));
 
-        $this->assertSame('text/html', ini_get('default_mimetype'));
+        self::assertSame('text/html', ini_get('default_mimetype'));
     }
 
     /**
@@ -380,9 +380,9 @@ final class AppTest extends TestCase {
 
         $response = TestableApp::dispatchRequest($this->request('GET', '/x'));
 
-        $this->assertSame(200, $response->getStatus()['code']);
-        $this->assertSame('application/json; charset=UTF-8', $response->getHeader('content-type'));
-        $this->assertSame($json, $response->getBody());
+        self::assertSame(200, $response->getStatus()['code']);
+        self::assertSame('application/json; charset=UTF-8', $response->getHeader('content-type'));
+        self::assertSame($json, $response->getBody());
     }
 
     public function testUnsupportedReturnTypeThrows(): void {
@@ -390,12 +390,12 @@ final class AppTest extends TestCase {
 
         try {
             TestableApp::dispatchRequest($this->request('GET', '/x'));
-            $this->fail('Expected UnexpectedValueException');
+            self::fail('Expected UnexpectedValueException');
         }
         catch (UnexpectedValueException $e) {
-            $this->assertStringContainsString('GET /x', $e->getMessage());
-            $this->assertStringContainsString('int', $e->getMessage());
-            $this->assertTrue(Response::fromThrowable($e)->isServerError());
+            self::assertStringContainsString('GET /x', $e->getMessage());
+            self::assertStringContainsString('int', $e->getMessage());
+            self::assertTrue(Response::fromThrowable($e)->isServerError());
         }
     }
 
@@ -404,12 +404,12 @@ final class AppTest extends TestCase {
 
         try {
             TestableApp::dispatchRequest($this->request('GET', '/x'));
-            $this->fail('Expected UnexpectedValueException');
+            self::fail('Expected UnexpectedValueException');
         }
         catch (UnexpectedValueException $e) {
-            $this->assertStringContainsString('GET /x', $e->getMessage());
-            $this->assertStringContainsString('not callable', $e->getMessage());
-            $this->assertTrue(Response::fromThrowable($e)->isServerError());
+            self::assertStringContainsString('GET /x', $e->getMessage());
+            self::assertStringContainsString('not callable', $e->getMessage());
+            self::assertTrue(Response::fromThrowable($e)->isServerError());
         }
     }
 

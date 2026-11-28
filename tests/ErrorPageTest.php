@@ -18,10 +18,10 @@ final class ErrorPageTest extends TestCase {
 
         $html = $this->render(new ErrorException('<script>alert("x")</script>', 0, E_WARNING, '/tmp/<b>.php', 3));
 
-        $this->assertStringContainsString('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;', $html);
-        $this->assertStringContainsString('/tmp/&lt;b&gt;.php', $html);
-        $this->assertStringNotContainsString('<script>', $html);
-        $this->assertStringNotContainsString('<b>', $html);
+        self::assertStringContainsString('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;', $html);
+        self::assertStringContainsString('/tmp/&lt;b&gt;.php', $html);
+        self::assertStringNotContainsString('<script>', $html);
+        self::assertStringNotContainsString('<b>', $html);
     }
 
     #[RunInSeparateProcess]
@@ -36,14 +36,14 @@ final class ErrorPageTest extends TestCase {
         catch (Throwable $e) {
             $error = $e;
         }
-        $this->assertNotNull($error);
+        self::assertNotNull($error);
 
         $html = $this->render($error);
 
-        $this->assertStringContainsString(' : eval()&#039;d code', $html);
-        $this->assertStringContainsString('ErrorPageTest-&gt;testDebugPageEscapesTraceFilesAndFunctions()', $html);
-        $this->assertStringNotContainsString("eval()'d", $html);
-        $this->assertStringNotContainsString('ErrorPageTest->', $html);
+        self::assertStringContainsString(' : eval()&#039;d code', $html);
+        self::assertStringContainsString('ErrorPageTest-&gt;testDebugPageEscapesTraceFilesAndFunctions()', $html);
+        self::assertStringNotContainsString("eval()'d", $html);
+        self::assertStringNotContainsString('ErrorPageTest->', $html);
     }
 
     #[RunInSeparateProcess]
@@ -52,10 +52,10 @@ final class ErrorPageTest extends TestCase {
 
         $html = $this->render(new ErrorException('secret <details>', 0, E_WARNING, '/tmp/secret.php', 3));
 
-        $this->assertStringContainsString('<title>Internal Server Error</title>', $html);
-        $this->assertStringContainsString('<h1>Internal Server Error</h1>', $html);
-        $this->assertStringNotContainsString('ErrorException', $html);
-        $this->assertStringNotContainsString('secret', $html);
+        self::assertStringContainsString('<title>Internal Server Error</title>', $html);
+        self::assertStringContainsString('<h1>Internal Server Error</h1>', $html);
+        self::assertStringNotContainsString('ErrorException', $html);
+        self::assertStringNotContainsString('secret', $html);
     }
 
     #[RunInSeparateProcess]
@@ -64,8 +64,8 @@ final class ErrorPageTest extends TestCase {
 
         $html = $this->render(new ErrorException('boom', 0, E_WARNING));
 
-        $this->assertStringContainsString('<title>ErrorException</title>', $html);
-        $this->assertStringContainsString('<h1>ErrorException</h1>', $html);
+        self::assertStringContainsString('<title>ErrorException</title>', $html);
+        self::assertStringContainsString('<h1>ErrorException</h1>', $html);
     }
 
     private function render(Throwable $error): string {

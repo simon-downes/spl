@@ -8,6 +8,8 @@ $finder = PhpCsFixer\Finder::create()
 
 $config = new PhpCsFixer\Config();
 return $config
+    // only for php_unit_test_case_static_method_calls; no risky rule set is enabled
+    ->setRiskyAllowed(true)
     ->setRules([
         '@PER-CS2.0' => true,
         'braces_position' => [
@@ -28,6 +30,10 @@ return $config
         ],
         'control_structure_continuation_position' => [
             'position' => 'next_line',
+        ],
+        // PHPUnit's assertions are static methods; call them as such (self::assertSame())
+        'php_unit_test_case_static_method_calls' => [
+            'call_type' => 'self',
         ],
     ])
     ->setFinder($finder);
