@@ -1,6 +1,6 @@
 # 012 — PHPUnit 13 and raised dependency floors
 
-Status: planning
+Status: building
 Branch: build-it/012-phpunit13-dep-floors (base: master @ a289c64)
 Worktree: /workspace/.git/build-it-worktrees/012-phpunit13-dep-floors
 
@@ -127,8 +127,9 @@ forces, then the declared floors, the lowest-deps verification and the docs.
 ### [ ] M2 — Raise the declared floors and verify the lowest versions
 
 - **Approach:** set the D4/D5 constraints, run `composer update --lock`, confirm the lock's
-  package versions are unchanged apart from M1. In a scratch copy under /tmp (`git archive HEAD` of the
-  committed tree, no `vendor/`), run the CI lowest job's commands. Update AGENTS.md:24 and CONTRIBUTING.md:65 (D9). Delete the scratch copy.
+  package versions are unchanged apart from M1. In a scratch copy of the worktree under /tmp (`rsync`
+  without `vendor/` and `.git`, taken after the constraint change), run the CI lowest job's
+  commands. Update AGENTS.md:24 and CONTRIBUTING.md:65 (D9). Delete the scratch copy.
 - **Test seam:** Composer and the suite/PHPStan under the lowest versions.
 - **Deliverable:** new floors declared and proven at both ends of the range.
 - **Verify:** `composer validate --strict` and `composer audit` pass; `composer check` passes;
@@ -147,6 +148,17 @@ forces, then the declared floors, the lowest-deps verification and the docs.
   affects dev installs on 8.4.0.
 
 ## Review
+
+- Plan review: 1 pass, done by the orchestrator against PLAN-REVIEW.md as a separate pass (no
+  reviewer subagent tool in this session). Verified codebase claims: AGENTS.md:24 and
+  CONTRIBUTING.md:65 hold the only version mentions, no `#[Depends]` in tests/, installed
+  versions via `composer show --direct`, phpstan-phpunit 2.1.0 requires phpstan ^2.3.0 and
+  conflicts only with phpunit < 7. Findings:
+  - ⚠️ M2 Approach: `git archive HEAD` would copy the committed tree, which lacks the
+    uncommitted constraint change. Fixed: copy the worktree with rsync after the change.
+  - ℹ️ Risks: exact matching on PHP/Twig-produced messages may differ on 8.5/8.6. Kept as a
+    Risk; the CI matrix checks it.
+  No ❌, so no second pass.
 
 ## Outcome
 
