@@ -42,6 +42,7 @@ final class DebugTest extends TestCase {
             private string $secret = 'hidden';
             protected int $count = 3;
 
+            // reads $secret, so PHPStan doesn't report it as written but never read
             public function secret(): string {
                 return $this->secret;
             }

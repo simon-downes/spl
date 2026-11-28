@@ -1,6 +1,6 @@
 # 011 — GitHub Actions CI, PHPStan over tests, Dependabot
 
-Status: building
+Status: reviewing
 Branch: build-it/011-ci-workflow (base: master @ d275322)
 Worktree: /workspace/.git/build-it-worktrees/011-ci-workflow
 
