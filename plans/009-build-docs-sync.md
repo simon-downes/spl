@@ -203,7 +203,7 @@ snippets with assertions, and cross-checks signatures against src/.
   Response, CLI, Http). "getDSN() includes the password" is from code reading only
   (src/database/Connection.php:115-123, 239-241): no MySQL server here.
 
-### [ ] M2 — Update README.md and verify its examples
+### [x] M2 — Update README.md and verify its examples
 
 - **Approach:** Keep What/Why/How verbatim (PHP version line excepted). Fix the error page
   status (500), Log::message and Random syntax, the SPL_DEBUG rules, and the CLI section
@@ -217,7 +217,19 @@ snippets with assertions, and cross-checks signatures against src/.
 - **Deliverable:** README.md with no TODO and working examples.
 - **Verify:** `python3 /tmp/spl-docs-verify/verify.py all README.md` exits 0; README
   examples added to snippets.php pass; `rg TODO README.md` empty.
-- **Outcome:**
+- **Outcome:** README.md 5,242 -> 10,667 bytes, with new Configuration, Web Routing,
+  Database, HTTP Requests and Strings sections and the CLI section in the commands.php
+  format with the typed-return exit-code rule; What/Why/How unchanged except `PHP 8.4+`.
+  Resumed after an interruption: the uncommitted README edits were kept and verified before
+  committing. Evidence: `verify.py all README.md`: 6 app files + 14 snippets, lint 19/19,
+  stale 0; `app-readme.sh`: 19/19 PASS (README app: GET/HEAD/JSON/named param/POST JSON/
+  broken JSON 400/405/403/404, CLI hello exit 0/1, help, unknown command on STDERR exit 1;
+  ad-hoc error app: prod 500 generic page, error logged to SPL_ROOT/var/app.log, 418 -> 500,
+  prod warnings not fatal, dev debug page escaped, dev warnings fatal);
+  `run-snippets.py README.md`: 14/14; `asserts.php`: 0 failed; `rg TODO README.md` empty.
+  Verification found the non-debug error page still puts the exception class in `<title>`
+  (src/error.php:53): documented in README and AGENTS.md (17,671 bytes) and listed as a
+  Follow-up. The `select()` EOF-without-default exception is now mentioned too.
 
 ### [ ] M3 — Update CONTRIBUTING.md and the PHPStan baseline script
 
@@ -239,6 +251,8 @@ snippets with assertions, and cross-checks signatures against src/.
   blocks and the behaviours the brief lists (env format, error handling, routing rules,
   DSN forms, CLI exit codes) the tightest accurate version was 17,645 bytes; shared
   signatures were collapsed (`a|b(...)`) rather than dropping content. Scope unchanged.
+- M2: AGENTS.md touched again (one Architecture bullet) to document the error-page title
+  found while verifying README; still within D7's budget.
 - M1: the harness scripts are `app-agents.sh`, `run-snippets.py` (+ `echo-router.php`) and
   `asserts.php` instead of the planned `app.sh`/`snippets.php`; same checks.
 
@@ -266,3 +280,5 @@ CI: pending
 ## Follow-ups
 
 - A permanent test that lints the PHP blocks in README.md and AGENTS.md (D11).
+- src/error.php:53 puts the exception class name in the error page `<title>` even when
+  debug is off (the body is generic). Show a generic title outside debug.

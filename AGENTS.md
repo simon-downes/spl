@@ -58,8 +58,8 @@ no escapes. Unquoted, ` #` starts a comment (`C=#fff` is kept). Values go into `
 - `init()` registers an exception handler (`SPL::error()`, exit 1), a shutdown handler for
   fatal errors (exit 255) and, in debug mode only, an error handler that throws
   `ErrorException` for warnings, notices and deprecations not suppressed with `@`.
-- `SPL::error()` logs the trace at `ERROR`, then shows a 500 error page (details only in
-  debug) or, in the CLI, writes the trace to STDERR.
+- `SPL::error()` logs the trace at `ERROR`, then shows a 500 error page (outside debug only
+  the class name, as `<title>`) or, in the CLI, writes the trace to STDERR.
 
 ## File structure
 

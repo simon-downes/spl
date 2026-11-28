@@ -2,7 +2,7 @@
 
 ## What
 
-My collection of utility classes for prototyping PHP 8+ apps.
+My collection of utility classes for prototyping PHP 8.4+ apps.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.md)
 
@@ -24,10 +24,12 @@ composer require simon-downes/spl
 
 ## Overview
 
+The full API (every class and signature) lives in [AGENTS.md](AGENTS.md); this is the quick tour.
+
 ### General
 
 **The following constants are defined automatically:**
-- `SPL_CLI` - true if running in a CLI environment, false otherwise
+- `SPL_CLI` - true when running from the command line (the `cli` or `phpdbg` SAPI), false under `php -S`, FPM etc.
 - `SPL_REQUEST_ID` - a random 8-character hex string
 - `SPL_START_TIME` - time that the request started, or (if not available) when the autoloader was called
 
@@ -35,22 +37,26 @@ composer require simon-downes/spl
 **Initialise the framework for a particular directory and load a `.env` file if it exists:**
 
 ```php
-SPL::init(directory: getcwd(), load_env: true );
+SPL::init(directory: getcwd(), load_env: true);
 ```
 
 > This will set the `SPL_ROOT` and `SPL_DEBUG` constants.
 > `SPL_DEBUG` is set based on:
-> - the value in the `APP_DEBUG` environment variable
-> - the value of the `APP_ENV` environment variable (false for production, true for others)
-> - false if set to anything other than true, false or an empty string
+> - the value in the `APP_DEBUG` environment variable, if it's `true` or `false`
+> - otherwise (unset or empty) the value of `APP_ENV`: false if it starts with `prod`, true for anything else (including not set at all)
+> - false if `APP_DEBUG` is set to anything else
+>
+> Debug mode is on by default, and in debug mode PHP warnings, notices and deprecations are thrown as exceptions. So set `APP_ENV=production` on anything real.
 
 **Output debug representations of variables:**
 ```php
-    // dump and continue
-    d($my_var, $my_other_var, ...);
+$user = ['name' => 'Simon'];
 
-    // dump and die after...
-    dd($my_var, $my_other_var, ...);
+// dump and continue
+d($user, 42);
+
+// dump and die after...
+dd($user);
 ```
 
 The above commands will only output something if `SPL_DEBUG` is set to `true`.
@@ -60,18 +66,94 @@ if no headers have yet been sent.
 
 **Get the value of an environment variable (or a default):**
 ```php
-    env("MY_ENV_VAR_NAME", "Default Value");
+$name = env('APP_NAME', 'Default Value');
 ```
+
+`"true"`, `"false"` and `"null"` come back as `true`, `false` and `null`.
 
 **Show an error message/page:**
 
 ```php
-SPL::error($exception);
+try {
+    throw new RuntimeException('Something broke');
+} catch (Throwable $e) {
+    SPL::error($e); // logs it, shows it, then exits with 1
+}
 ```
 
-For CLI output, a stack trace is shown.
+The error is always logged with a stack trace (see Logging below).
 
-For web output, a debug page is shown if `SPL_DEBUG` is `true`, otherwise a generic `503` error page is shown. A stack trace is also logged (see Logging below).
+For CLI output, the stack trace is written to STDERR.
+
+For web output, a debug page is shown if `SPL_DEBUG` is `true`, otherwise a generic `500` error page is shown (the exception's class name is still in the page title).
+
+Once `SPL::init()` has run, uncaught exceptions and fatal errors go through the same thing.
+
+### Configuration
+
+Environment variables come from the real environment or a `.env` file in the app root (real ones win):
+
+```bash
+# .env
+APP_ENV=dev
+APP_LOG_FILE=var/app.log
+APP_LOG_LEVEL=INFO
+DB_DSN=sqlite://localhost/var/app.db
+```
+
+`'single quoted'` values are literal, other values can use `${OTHER_VAR}`, and ` # comments` work at the end of unquoted lines.
+
+Everything else goes in `config/config.php`, which returns an array:
+
+```php
+<?php
+// config/config.php
+return [
+    'app'      => ['name' => 'Demo'],
+    'database' => ['host' => 'localhost'],
+    'twig'     => ['template_path' => SPL_ROOT . '/templates', 'cache' => false],
+];
+```
+
+```php
+$host = SPL::config('database.host', 'localhost');
+```
+
+`SPL::render('home.twig', [...])` renders a Twig template from `twig.template_path` (default `templates/`).
+
+### Web Routing
+
+Routes live in `config/routes.php`. Keys are `METHOD:regex` - the method prefix is required (`GET:/`, `GET|POST:/form`):
+
+```php
+<?php
+// config/routes.php
+use spl\SPL;
+use spl\web\Request;
+use spl\web\WebException;
+
+return [
+    'GET:/'                   => fn(Request $request) => '<h1>' . SPL::config('app.name') . '</h1>',
+    'GET:/hello/(?<name>\w+)' => fn(Request $request, string $name) => ['hello' => $name],
+    'POST:/echo'              => fn(Request $request) => ['you sent' => $request->getBody()],
+    'GET:/secret'             => fn(Request $request) => throw WebException::forbidden('Nope'),
+];
+```
+
+- return a string for HTML, an array for JSON, a `Response` for anything fancy, or `null` for a 204
+- named groups like `(?<name>\w+)` arrive as named arguments, plain groups as positional ones
+- GET routes answer HEAD too; a wrong method gets a 405, no match a 404
+- JSON request bodies are decoded by `$request->getBody()`; broken JSON is a 400
+
+Then point your web server at an entry script:
+
+```php
+<?php
+// public/index.php
+require __DIR__ . '/../vendor/autoload.php';
+
+spl\SPL::run(dirname(__DIR__));
+```
 
 ### Command Line Interface (CLI)
 
@@ -110,6 +192,8 @@ CLI::println("This is [bold][blue]blue and bold[reset] text.");
 // Reset: [reset]
 ```
 
+Colours only show up on a terminal, and `NO_COLOR=1` (a real environment variable, not `.env`) turns them off.
+
 **Get user input:**
 ```php
 // Basic prompt
@@ -131,28 +215,64 @@ $choice = CLI::select("Choose a color", [
 ], 'g');
 ```
 
+If input runs out (piped or closed STDIN) you get the default; `select()` without a default throws instead.
+
 **Create a CLI application with commands:**
 ```php
-// In config/commands.php
+<?php
+// config/commands.php
+use spl\CLI;
+
 return [
-    'hello' => function($options, $args) {
-        $name = $args[0] ?? 'World';
-        CLI::println("[green]Hello, {$name}![reset]");
-    },
-    'help' => function($options, $args) {
-        CLI::println("Available commands:");
-        CLI::println("  hello [name] - Say hello to someone");
-        CLI::println("  help - Show this help message");
-    },
+    'hello' => [
+        'description' => 'Say hello to someone',
+        'handler'     => function (array $options, array $args): int {
+            if (!$args) {
+                CLI::println('[red]Hello who?[reset]');
+                return 1;
+            }
+            CLI::println("[green]Hello, {$args[0]}![reset]");
+            return 0;
+        },
+    ],
 ];
-
-// In your entry script (e.g., cli.php)
-SPL::run(getcwd());
-
-// Run with: php cli.php hello Simon
 ```
 
+```php
+<?php
+// cli.php
+require __DIR__ . '/vendor/autoload.php';
+
+spl\SPL::run(__DIR__);
+```
+
+Run with `php cli.php hello Simon`. Running `php cli.php` (or `php cli.php help`) lists the commands - `help` is built in.
+
+The exit code is whatever the handler returns, but only if it declares an `int` or `?int` return type (`null` means 0). Handlers without one always exit with 0, so return `1` rather than calling `exit()`. Unknown commands print an error to STDERR and exit with 1.
+
 ### Database
+
+Set `DB_DSN` and use the `DB` facade; it connects on first use.
+
+- `mysql://user:p%40ss@localhost/app` - percent-encode odd characters in the password
+- `pgsql://user:pass@localhost:5432/app`
+- `sqlite://localhost/var/app.db` - relative to the app root (`sqlite:///abs/path.db` for absolute, `sqlite://localhost/:memory:` for in-memory)
+
+```php
+$users = DB::getAll('SELECT * FROM users WHERE status = ?', ['active']);
+$user  = DB::getRow('SELECT * FROM users WHERE id = :id', ['id' => 1]);
+$count = DB::getOne('SELECT COUNT(*) FROM users');
+
+DB::begin();
+try {
+    DB::execute('INSERT INTO users (name, email) VALUES (?, ?)', ['Bob', 'bob@example.com']);
+    $id = DB::insertId();
+    DB::commit();
+} catch (Throwable $e) {
+    DB::rollback();
+    throw $e;
+}
+```
 
 ### Logging
 
@@ -164,9 +284,11 @@ SPL::run(getcwd());
 - `ERROR`
 - `CRITICAL`
 
+Messages below `APP_LOG_LEVEL` (default `INFO`) are ignored.
+
 **Log a message to a file:**
 ```php
-Log::message(message: "Hello World", level: "INFO", file: = '' );
+Log::message(message: "Hello World", level: "INFO", file: '');
 ```
 
 Will output the message in this format:
@@ -178,8 +300,8 @@ Date Time Request-ID [LEVEL] Message
 
 `file` can be:
 - `php` - send output to `error_log()`
-- a filename
-- an empty string - use the value of `env('APP_LOG_FILE')`, with fallback to `php`
+- a filename - used as given (missing directories are created)
+- an empty string - use `APP_LOG_FILE` (`SPL::init()` makes a relative path relative to the app root), with fallback to `error_log()`
 
 **Convenience methods:**
 
@@ -193,18 +315,41 @@ Log::critical(message: "", file: "");
 
 ### HTTP Requests
 
-`TODO`
+A thin cURL wrapper. Every call returns an `HttpResponse` with `status_code`, `headers` and the raw `body`; 4xx/5xx don't throw, network failures do. Requests time out after 30 seconds by default.
+
+```php
+$response = Http::get('https://api.example.com/users', ['Accept: application/json']);
+
+if ($response->ok()) {
+    $users = $response->json();
+}
+
+$response = Http::post('https://api.example.com/users', options: ['json' => ['name' => 'Simon']]);
+```
+
+Other options: `timeout`, `connect_timeout` and `follow_redirects`.
 
 ### Random Data
 
 **Generate some random data:**
 ```php
 Random::hex(length: 40);
-Random::string(length: 10 , allowed = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ');
+Random::string(length: 10, allowed: '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ');
 ```
 
-## Strings
+`hex()` is cryptographically secure, `string()` isn't - don't use it for passwords or tokens.
 
+### Strings
 
+```php
+Str::slugify('Hello World! This is a test');  // 'hello-world-this-is-a-test'
+Str::uncamelise('helloWorld');                // 'hello_world'
+Str::pluralise('category');                   // 'categories'
+Str::singularise('people');                   // 'person'
+Str::ordinal(22);                             // '22nd'
+Str::sizeFormat(5242880, 2);                  // '5.00 MB'
+Str::seconds('1h 30m');                       // 5400
+Str::parseURL('mysql://user:p%40ss@localhost/app')['pass'];  // 'p@ss'
+```
 
-`TODO`
+There's no HTML cleaning helper - let Twig escape things, or use `htmlspecialchars()`.
