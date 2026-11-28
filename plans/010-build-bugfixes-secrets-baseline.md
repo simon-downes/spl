@@ -1,6 +1,6 @@
 # 010 — Bug fixes: error page title, DSN password masking, unknown WebException status, PHPStan baseline
 
-Status: planning
+Status: building
 Branch: build-it/010-bugfixes-secrets-baseline (base: master @ 0a5b99b)
 Worktree: /workspace/.git/build-it-worktrees/010-bugfixes-secrets-baseline
 
@@ -132,7 +132,8 @@ process). Bug fixes are test-first.
   `phpstan-fix.php` and the `phpstan-baseline`/`phpstan-fix` scripts removed, the baseline
   include removed from `phpstan.neon`, no other PHPStan setting changed, no new ignores.
   - AC: `composer phpstan` prints `[OK] No errors`; `git diff master -- phpstan.neon` removes only
-    the include and its comment; `rg -c 'phpstan-ignore' src` is unchanged from master (3);
+    the include and its comment; `rg -n 'phpstan-ignore' src` lists the same 3 lines as master
+    (DB.php, util/Debug.php, web/Response.php);
     `composer validate` passes.
 - MUST keep the behaviour of the code changed for PHPStan, covered by tests.
   - AC: existing tests pass; new `DebugTest` stream-resource test (`resource(#<id>; stream) {`
@@ -248,10 +249,20 @@ baseline can go.
 - D4 can over-mask (a bad port in a URL without `@` shows as `<password>`), and a password in a
   URL that has no `:` at all (e.g. a typo using `;`) can't be recognised. Accepted: it only
   affects an error message for a URL PHP can't parse.
+- A URL with no scheme (`root:secret@host/db`) parses with `root` as the scheme, so `Unknown
+  database type specified: 'root'` shows the username (never the password). Accepted: usernames
+  aren't secret and the message is needed to diagnose the URL.
 
 ## Review
 
-- Plan review:
+- Plan review: 1 pass, done by the orchestrator as a separate deliberate pass against
+  references/PLAN-REVIEW.md (no reviewer subagent available in this session). Findings:
+  ⚠️ R7 AC `rg -c 'phpstan-ignore' src` gives per-file counts, not "3": fixed to list the 3 lines.
+  ℹ️ the `Unknown database type` message can show a username for a scheme-less URL: added to
+  Risks. ℹ️ M4 bundles the quoteIdentifier docblock with the baseline work: kept, both are
+  no-behaviour-change cleanups and the docblock has no test seam. ❓ does `mysql://user@host:abc/db`
+  reach the message? Checked: `parse_url()` returns false, so the "unchanged" AC is reachable.
+  No ❌, so no second pass.
 - Code review:
 - Merge risk:
 
