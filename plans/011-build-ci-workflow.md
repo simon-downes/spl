@@ -252,7 +252,7 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
   the job. Worktree: `composer validate --strict` OK, `composer check` OK (421 tests),
   actionlint exit 0. AGENTS.md says `twig/twig ^3.9`; CONTRIBUTING.md lists the job.
 
-### [ ] M4 — Dependabot keeps Composer and Actions up to date
+### [x] M4 — Dependabot keeps Composer and Actions up to date
 
 - **Approach:** `.github/dependabot.yml` per D18. CONTRIBUTING.md: one paragraph on Dependabot
   in the CI section.
@@ -261,7 +261,10 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
 - **Verify:** `yq '.updates[] | [."package-ecosystem", .schedule.interval, (.groups | keys)]'
   .github/dependabot.yml` shows both ecosystems, `monthly` and one group each; `composer check`
   exits 0.
-- **Outcome:**
+- **Outcome:** `.github/dependabot.yml` per D18; CONTRIBUTING.md paragraph. `yq` shows
+  `["composer","monthly",["composer-minor-patch"]]` and
+  `["github-actions","monthly",["github-actions-minor-patch"]]`; check-jsonschema 0.35.0
+  (`vendor.dependabot`, `vendor.github-workflows`) validates both files; `composer check` OK.
 
 ## Deviations
 

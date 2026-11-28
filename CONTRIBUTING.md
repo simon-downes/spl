@@ -27,7 +27,9 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every
 | Tests | 8.4, 8.5, 8.6 | `composer install` (the committed `composer.lock`), `composer test` |
 | Tests, lowest dependencies | 8.4 | `COMPOSER_NO_BLOCKING=1 composer update --prefer-lowest --prefer-stable --no-audit`, `composer phpstan`, `composer test` |
 
-To reproduce a job locally, run its commands in order (after the lowest-dependencies job, `git checkout composer.lock && composer install` restores the locked versions). `COMPOSER_NO_BLOCKING=1` lets Composer install the old versions that have security advisories, so the job tests the minimums `composer.json` declares; raise a minimum when that job fails because of it. The test jobs set `error_reporting=-1` in php.ini, so the PHP processes the tests start also report deprecations; set it in your php.ini (`php --ini` shows where) to match.
+To reproduce a job locally, run its commands in order (after the lowest-dependencies job, `git checkout composer.lock && composer install` restores the locked versions). `COMPOSER_NO_BLOCKING=1` lets Composer install the old versions that have security advisories, so the job tests the minimums `composer.json` declares; if it fails because a minimum is too old, raise that minimum. The test jobs set `error_reporting=-1` in php.ini, so the PHP processes the tests start also report deprecations; set it in your php.ini (`php --ini` shows where) to match.
+
+Dependabot (`.github/dependabot.yml`) checks Composer packages and the workflow's actions monthly. Minor and patch updates arrive as one PR per ecosystem, majors as a PR each. Composer updates within the existing constraints only change `composer.lock`; action updates move both the pinned commit SHA and its version comment.
 
 ## Coding Standards
 
