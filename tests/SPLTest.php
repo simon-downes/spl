@@ -249,6 +249,27 @@ final class SPLTest extends TestCase {
         self::assertStringNotContainsString('is not a valid HTTP status code', $result['stderr']);
     }
 
+    /**
+     * Debug mode turns every deprecation into an exception, so Twig must not raise any. Runs in a
+     * child process because PHPUnit masks error_reporting() inside tests, which hides them from
+     * SPL's handler. Guards the twig/twig minimum in composer.json (3.8 and older fail on PHP 8.4).
+     */
+    public function testDebugRenderRaisesNoDeprecations(): void {
+        mkdir("{$this->root}/templates");
+        file_put_contents(
+            "{$this->root}/templates/list.twig",
+            "{% set count = names|length %}{% if count %}{% for name in names %}{{ loop.index }}:{{ name|upper }} {% endfor %}{% endif %}{{ title|default('none')|e }}/{{ count }}",
+        );
+
+        $result = $this->runFixture(
+            "SPL::init(__DIR__);\necho SPL::render('list.twig', ['names' => ['a', 'b'], 'title' => null]);",
+            ['APP_DEBUG' => 'true'],
+            ['error_reporting=-1'],
+        );
+
+        self::assertSame(['exit' => 0, 'stdout' => '1:A 2:B none/2', 'stderr' => ''], $result);
+    }
+
     public function testHandleErrorThrowsErrorException(): void {
         $level = error_reporting(E_ALL);
 

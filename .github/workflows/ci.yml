@@ -37,10 +37,12 @@ jobs:
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
+      # one key per job, so parallel jobs don't race to save the same key; any job can restore
+      # another's downloads through restore-keys
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-locked-${{ hashFiles('composer.lock') }}
+          key: composer-${{ runner.os }}-checks-${{ hashFiles('composer.lock') }}
           restore-keys: composer-${{ runner.os }}-
 
       - run: composer validate --strict
@@ -78,8 +80,44 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-locked-${{ hashFiles('composer.lock') }}
+          key: composer-${{ runner.os }}-tests-php${{ matrix.php }}-${{ hashFiles('composer.lock') }}
           restore-keys: composer-${{ runner.os }}-
 
       - run: composer install --no-interaction --no-progress
+      - run: composer test
+
+  lowest:
+    name: Tests (PHP 8.4, lowest dependencies)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+          tools: composer:v2
+          ini-values: error_reporting=-1
+
+      - name: Get the Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-lowest-${{ hashFiles('composer.json') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install the lowest versions composer.json allows
+        # Composer blocks versions with security advisories by default, which would test newer
+        # versions than composer.json declares; the checks job audits the locked versions
+        env:
+          COMPOSER_NO_BLOCKING: '1'
+        run: composer update --prefer-lowest --prefer-stable --no-interaction --no-progress --no-audit
+      - run: composer phpstan
       - run: composer test

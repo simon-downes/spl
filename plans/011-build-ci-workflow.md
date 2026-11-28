@@ -82,11 +82,12 @@ Conventions: CONTRIBUTING.md and AGENTS.md; conventional commits.
 | D6  | Runner | `ubuntu-latest` | `ubuntu-24.04` pinned | setup-php installs the PHP version on any image, and a pinned label needs manual bumps Dependabot can't make | self |
 | D7  | PHP extensions | `curl, mbstring, pdo_sqlite, posix` via a workflow-level `env.PHP_EXTENSIONS`, `coverage: none` | setup-php defaults only; a list per job | The suite calls `posix_geteuid()` unguarded and needs pdo_sqlite; one list can't drift between jobs | self |
 | D8  | `error_reporting` in test jobs | `ini-values: error_reporting=-1` in `tests` and `lowest` | setup-php's production php.ini default (no `E_DEPRECATED`) | Child PHP processes (fixtures, `php -S`) then report deprecations as SPL's debug mode intends; the suite passes this way locally | self |
-| D9  | Composer cache | `actions/cache` on `composer config cache-files-dir`, key `composer-${{ runner.os }}-<job>-${{ hashFiles('composer.lock') }}` (lowest: `composer.json`), restore-keys by prefix | `ramsey/composer-install`; no cache | One fewer third-party action to pin and trust; downloads are the slow part | self |
+| D9  | Composer cache | `actions/cache` on `composer config cache-files-dir`, one key per job (`composer-${{ runner.os }}-checks|tests-php<version>|lowest-<hash>`, hashing `composer.lock`, or `composer.json` for lowest), restore-keys `composer-${{ runner.os }}-` | `ramsey/composer-install`; no cache | One fewer third-party action to pin and trust; downloads are the slow part | self |
 | D10 | Reuse between jobs | Repeat the short setup steps per job, sharing the extension list through `env` | A local composite action; YAML anchors | Three jobs; a composite action adds a file and indirection for ~10 lines | self |
 | D11 | Detecting a too-low Twig minimum | New `tests/SPLTest.php` child-process test: `SPL::render()` in debug mode with `error_reporting=-1` prints the template and nothing on stderr | Rely on the existing suite | The existing suite passes on twig 3.0.4 because PHPUnit masks `error_reporting()` in-process, while real debug apps crash on it | self |
 | D12 | Twig minimum | `^3.9` (lowest version whose debug render passes on 8.4); `composer update --lock` for the content-hash only | Keep `^3.0` | 3.8.0 and below throw on PHP 8.4 in debug mode (Context) | self |
 | D13 | PHPStan in `lowest` | Run `composer phpstan` there if it reports 0 errors after `--prefer-lowest`; otherwise leave it out and record why | Always; never | Checks SPL against the minimum Twig API when it's clean, without chasing PHPStan-version noise | self (rule from user's "decide") |
+| D20 | Composer's security blocking in `lowest` | `COMPOSER_NO_BLOCKING=1` and `--no-audit` on the `composer update --prefer-lowest` step only | Default blocking; raising minimums to the first versions without advisories | Composer 2.11 (what `composer:v2` installs) blocks every version with an advisory, so lowest resolves twig 3.31.1 and PHPUnit 12.5.8 instead of the declared 3.9.0 and 12.0.0, and the job would no longer test the declared minimums. Raising minimums for security is a policy change outside the agreed scope (Follow-ups) | self |
 | D14 | phpstan-phpunit | `^2.1` in require-dev; include `extension.neon` and `rules.neon` | extension only | `rules.neon` reports nothing of its own on this suite, so it costs nothing and guards future tests | self |
 | D15 | 527 "Dynamic call to static method" errors | Call PHPUnit's static assertions statically (`self::assertSame()`), applied and enforced by php-cs-fixer's `php_unit_test_case_static_method_calls` (`call_type: self`) in `.php-cs-fixer.dist.php`, which needs `setRiskyAllowed(true)` (no risky rule set is enabled) | Turning off strict rules' `dynamicCallOnStaticMethod` | Turning it off would drop the check for `src/` too and is a relaxation; the fixer rule makes `composer cs-fix` correct new tests | self |
 | D16 | 66 "undefined method Response::getBody()" errors | `@method` tags for the six magic getters on `spl\web\Response`'s class docblock (docblock only) | A PHPStan stub file; calling `__call()` in tests | Follows `src/DB.php:24-43`; the docs belong next to `__call()`; no behaviour change (reported as the one src/ change) | self |
@@ -225,7 +226,7 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
   adds only ` * ` docblock lines; `rg -n 'phpstan-ignore' src tests` shows master's 3 comments.
   The lock adds only phpstan/phpstan-phpunit.
 
-### [ ] M3 — Lowest-dependencies job verifies the declared minimums
+### [x] M3 — Lowest-dependencies job verifies the declared minimums
 
 - **Approach:** Add the D11 test to `tests/SPLTest.php`: a `templates/hello.twig` in the temp root
   using `if`, `for`/`loop`, a filter, `default` and `set`; `runFixture()` with `APP_DEBUG=true`
@@ -241,7 +242,15 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
 - **Deliverable:** the lowest job and a Twig minimum that passes it.
 - **Verify:** temp copy: new test fails at twig 3.8.0, passes at 3.9.0, full suite passes at
   lowest; worktree: `composer validate --strict`, `composer check`, actionlint exit 0.
-- **Outcome:**
+- **Outcome:** `testDebugRenderRaisesNoDeprecations` in `tests/SPLTest.php`. In a /tmp copy at
+  lowest: it fails with twig 3.8.0 (`ErrorException ... Implicitly marking parameter $index as
+  nullable is deprecated`) and passes with 3.9.0. `twig/twig: ^3.9`, `composer update --lock`
+  (lock diff: content-hash plus the M2 phpstan-phpunit entry). With Composer 2.11.3 and
+  `COMPOSER_NO_BLOCKING=1` (D20) `--prefer-lowest --prefer-stable` resolves twig 3.9.0, PHPUnit
+  12.0.0, PHPStan 2.3.0, phpstan-phpunit 2.1.0; there 421 tests OK (with `error_reporting=-1`
+  via an extra ini scan dir) and PHPStan `[OK] No errors`, so D13 puts `composer phpstan` in
+  the job. Worktree: `composer validate --strict` OK, `composer check` OK (421 tests),
+  actionlint exit 0. AGENTS.md says `twig/twig ^3.9`; CONTRIBUTING.md lists the job.
 
 ### [ ] M4 — Dependabot keeps Composer and Actions up to date
 
@@ -255,6 +264,12 @@ job able to see a too-old Twig, and the Twig minimum is raised to the version th
 - **Outcome:**
 
 ## Deviations
+
+- M3: added D20 (`COMPOSER_NO_BLOCKING=1` in the lowest job). Found while verifying: with Composer
+  2.11.3, `--prefer-lowest` skips every version with a security advisory, so without it the job
+  would not test the declared minimums. No scope change.
+- M3: cache keys are per job rather than shared (D9), so the parallel jobs don't race to save one
+  key. No scope change.
 
 ## Risks
 
@@ -280,3 +295,8 @@ PR: pending
 CI: pending
 
 ## Follow-ups
+
+- Every twig/twig release below 3.31.1 and PHPUnit below 12.5.8 has a security advisory
+  (Composer 2.11 audit). Composer now blocks them for users by default, but the user may want to
+  raise `twig/twig` to `^3.31.1` as a security floor; that's a policy choice, not a compatibility
+  need.

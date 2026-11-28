@@ -16,7 +16,7 @@
         "ext-curl": "*",
         "ext-pdo": "*",
         "ext-mbstring": "*",
-        "twig/twig": "^3.0"
+        "twig/twig": "^3.9"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
