@@ -231,7 +231,7 @@ snippets with assertions, and cross-checks signatures against src/.
   (src/error.php:53): documented in README and AGENTS.md (17,671 bytes) and listed as a
   Follow-up. The `select()` EOF-without-default exception is now mentioned too.
 
-### [ ] M3 — Update CONTRIBUTING.md and the PHPStan baseline script
+### [x] M3 — Update CONTRIBUTING.md and the PHPStan baseline script
 
 - **Approach:** Rewrite setup/commands (`composer install`, `composer test`,
   `composer check`, cs-check/cs-fix over src/ and tests/, phpstan level 8 + strict and
@@ -243,7 +243,18 @@ snippets with assertions, and cross-checks signatures against src/.
 - **Verify:** `composer phpstan-baseline` prints "Baseline generated with 5 errors" and
   `git diff phpstan-baseline.neon` is empty or regenerated only; `composer check` exits 0;
   every `composer <x>` in CONTRIBUTING.md exists in composer.json.
-- **Outcome:**
+- **Outcome:** CONTRIBUTING.md 2,337 -> 2,818 bytes: setup (PHP 8.4 + extensions,
+  `composer install`, `composer check`), PHP-CS-Fixer over src/ and tests/, PHPStan level 8
+  + strict + deprecation rules with the no-ignores/no-baseline-entries rule, and a Testing
+  section with the notes' conventions (each checked against tests/: 17/17 test classes final
+  in `spl\tests\`, EnvTest tearDown cleans `SPL_TEST_*`). The ignore-comment advice and the
+  TOC links to nonexistent PR/Release sections are gone. `phpstan-fix` still runs but its
+  embedded config lacks `dynamicConstantNames: SPL_CLI`, so it lists 7 errors (2 false
+  positives in src/SPL.php); documented in one line and listed as a Follow-up. Evidence:
+  `composer validate` OK; `composer phpstan-baseline`: "Baseline generated with 5 errors",
+  `git diff phpstan-baseline.neon` empty; `composer phpstan`: No errors;
+  `composer test -- --filter StrTest` OK; every `composer <x>` named exists in `scripts`;
+  `composer check` exit 0 (404 tests).
 
 ## Deviations
 
@@ -282,3 +293,6 @@ CI: pending
 - A permanent test that lints the PHP blocks in README.md and AGENTS.md (D11).
 - src/error.php:53 puts the exception class name in the error page `<title>` even when
   debug is off (the body is generic). Show a generic title outside debug.
+- phpstan-fix.php embeds its own copy of the PHPStan config, which has drifted from
+  phpstan.neon (no `dynamicConstantNames: SPL_CLI`), so it reports 2 false positives in
+  src/SPL.php. Build its temporary config from phpstan.neon instead.
